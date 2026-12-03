@@ -4,8 +4,6 @@
 -- It is safe to run again: everything is created "if not exists" / "or replace".
 -- =====================================================================
 
-create extension if not exists pgcrypto;
-
 -- ---------------------------------------------------------------------
 -- profiles: one row per auth user, created automatically on sign-up.
 -- ---------------------------------------------------------------------
@@ -75,11 +73,7 @@ create table if not exists public.entries (
   comment_count int not null default 0,
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now(),
-  search        tsvector generated always as (
-    setweight(to_tsvector('simple', coalesce(title, '')), 'A') ||
-    setweight(to_tsvector('simple', array_to_string(tags, ' ')), 'B') ||
-    setweight(to_tsvector('simple', coalesce(description, '')), 'C')
-  ) stored
+  search        tsvector -- kept up to date by the entries_guard trigger below
 );
 
 create index if not exists entries_created_idx on public.entries (created_at desc);
@@ -170,8 +164,12 @@ begin
       select left(lower(trim(x)), 24) as t from unnest(new.tags) as x
     ) s where t <> ''
   ), '{}');
+  new.search :=
+    setweight(to_tsvector('simple', coalesce(new.title, '')), 'A') ||
+    setweight(to_tsvector('simple', array_to_string(new.tags, ' ')), 'B') ||
+    setweight(to_tsvector('simple', coalesce(new.description, '')), 'C');
   return new;
-end $;
+end $$;
 
 drop trigger if exists entries_guard on public.entries;
 create trigger entries_guard before insert or update on public.entries
