@@ -1,6 +1,6 @@
 // Entry detail: link card, GitHub stats for repos, description, tags, actions, comments.
 import { html, esc } from '../lib/dom.js';
-import { catById, getEntry, deleteEntry, githubRepo, parseGithub, listEntries } from '../lib/api.js';
+import { catById, entryTitle, getEntry, deleteEntry, githubRepo, parseGithub, listEntries } from '../lib/api.js';
 import { configured } from '../lib/supabase.js';
 import { auth } from '../lib/auth.js';
 import { href, go } from '../lib/router.js';
@@ -28,7 +28,7 @@ export async function entryPage(root, { params, query }) {
   const c = catById(e.category);
   const a = e.author || {};
   const mine = auth.user?.id === e.author_id;
-  document.title = `${e.title} · Abyss Archive`;
+  document.title = `${entryTitle(e)} · Abyss Archive`;
 
   const el = html(`<div class="wrap page-pad entry" data-id="${e.id}">
     <nav class="crumbs"><a href="#/browse">Browse</a> / <a href="${href('/browse', { cat: e.category })}">${c.label}</a></nav>
@@ -36,7 +36,7 @@ export async function entryPage(root, { params, query }) {
       <article class="entry__main panel">
         <header class="entry__head">
           <span class="chip chip--${e.category}">${c.icon} ${c.label}</span>
-          <h1 class="entry__title">${esc(e.title)}</h1>
+          <h1 class="entry__title ${e.title ? '' : 'is-untitled'}">${esc(entryTitle(e))}</h1>
           ${e.url ? `<a class="entry__url" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">
             <img src="${esc(favicon(e.url))}" alt="" onerror="this.remove()">${esc(hostOf(e.url))}<span class="muted entry__path">${esc(e.url.replace(/^https?:\/\/[^/]+/, '').slice(0, 80))}</span></a>` : ''}
         </header>
@@ -74,7 +74,7 @@ export async function entryPage(root, { params, query }) {
   root.innerHTML = '';
   root.append(el);
 
-  if (e.images?.length) el.querySelector('.gallery-slot').append(gallery(e.images, { title: e.title }));
+  if (e.images?.length) el.querySelector('.gallery-slot').append(gallery(e.images, { title: entryTitle(e) }));
 
   el.querySelector('.entry__actions').addEventListener('click', onActClick);
   applyMarks(el, [e.id]);
@@ -89,7 +89,7 @@ export async function entryPage(root, { params, query }) {
   });
 
   el.querySelector('[data-del]')?.addEventListener('click', async () => {
-    if (!(await confirmDialog(`Delete “${e.title}”? Its likes and comments are deleted too. This cannot be undone.`, { ok: 'Delete', danger: true }))) return;
+    if (!(await confirmDialog(`Delete “${entryTitle(e)}”? Its likes and comments are deleted too. This cannot be undone.`, { ok: 'Delete', danger: true }))) return;
     try {
       await deleteEntry(e.id);
       toast('Entry deleted');

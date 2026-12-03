@@ -53,7 +53,7 @@ export async function submitPage(root, { params }) {
       </div>
 
       <label class="field">
-        <span class="field__label">Title <em>*</em></span>
+        <span class="field__label">Title <em data-title-req>*</em><small class="muted" data-title-opt hidden>(optional for images)</small></span>
         <input class="input" name="title" required minlength="3" maxlength="120" value="${esc(entry.title)}">
       </label>
 
@@ -93,8 +93,18 @@ export async function submitPage(root, { params }) {
     // a post that is only pictures: switch the type from the default "Website" to "Images"
     if (has && !form.url.value.trim() && form.category.value === 'link') form.querySelector('input[value="image"]').checked = true;
   };
-  pics.el.addEventListener('change', syncUrlReq);
+  // Image entries don't need a title.
+  const syncTitleReq = () => {
+    const opt = form.category.value === 'image';
+    form.title.required = !opt;
+    form.title.placeholder = opt ? 'Leave empty to post without a title' : '';
+    el.querySelector('[data-title-req]').hidden = opt;
+    el.querySelector('[data-title-opt]').hidden = !opt;
+  };
+  pics.el.addEventListener('change', () => (syncUrlReq(), syncTitleReq()));
+  form.addEventListener('change', (e) => e.target.name === 'category' && syncTitleReq());
   syncUrlReq();
+  syncTitleReq();
 
   // Dropping an image anywhere on this page adds it (instead of the browser opening it).
   const onDragOver = (e) => e.preventDefault();
@@ -162,7 +172,8 @@ export async function submitPage(root, { params }) {
     const problems = [];
     if (!data.url && !data.images.length) problems.push('Add a link, at least one image, or both.');
     else if (data.url && !/^https?:\/\/\S+\.\S+/i.test(data.url)) problems.push('Enter a full link starting with http:// or https://');
-    if (data.title.length < 3) problems.push('The title needs at least 3 characters.');
+    if (data.category !== 'image' && data.title.length < 3) problems.push('The title needs at least 3 characters.');
+    else if (data.title && data.title.length < 3 && data.category === 'image') problems.push('Leave the title empty or use at least 3 characters.');
     if (problems.length) {
       errBox.textContent = problems.join(' ');
       errBox.hidden = false;

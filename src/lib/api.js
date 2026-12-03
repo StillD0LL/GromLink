@@ -13,6 +13,9 @@ export const CATEGORIES = [
 ];
 export const catById = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES.at(-1);
 
+/** Title to display; image entries may have none. */
+export const entryTitle = (e) => e.title || ((e.images?.length || 0) > 1 ? 'Untitled gallery' : 'Untitled image');
+
 // Two FKs link entries and profiles (author_id, profiles.pinned_entry), so name the one we embed.
 const AUTHOR = 'author:profiles!entries_author_id_fkey(id, handle, display_name, avatar_url, accent)';
 const ENTRY = `*, ${AUTHOR}`;

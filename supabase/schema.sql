@@ -64,7 +64,7 @@ create trigger on_auth_user_created
 create table if not exists public.entries (
   id            uuid primary key default gen_random_uuid(),
   author_id     uuid not null references public.profiles (id) on delete cascade,
-  title         text not null check (char_length(title) between 3 and 120),
+  title         text not null default '',  -- check added below: optional for image entries
   url           text not null default '',  -- checks for url, category and images are added below
   description   text not null default '' check (char_length(description) <= 8000),
   category      text not null,
@@ -93,11 +93,16 @@ returns boolean language sql immutable as $$
 $$;
 
 -- (Re)create the entry checks so re-running this file upgrades existing projects.
+alter table public.entries drop constraint if exists entries_title_check;
 alter table public.entries drop constraint if exists entries_url_check;
 alter table public.entries drop constraint if exists entries_category_check;
 alter table public.entries drop constraint if exists entries_images_check;
 alter table public.entries drop constraint if exists entries_link_or_images;
 alter table public.entries alter column url set default '';
+alter table public.entries alter column title set default '';
+-- Titles: 3-120 characters, except image entries, where the title is optional.
+alter table public.entries add constraint entries_title_check
+  check (char_length(title) <= 120 and (char_length(title) >= 3 or (category = 'image' and title = '')));
 alter table public.entries add constraint entries_url_check
   check (url = '' or (url ~* '^https?://[^\s]+$' and char_length(url) <= 1000));
 alter table public.entries add constraint entries_category_check
@@ -191,6 +196,7 @@ begin
   ), '{}');
   -- images: trimmed, no blanks, no duplicates, original order kept
   new.url := trim(coalesce(new.url, ''));
+  new.title := trim(coalesce(new.title, ''));
   new.images := coalesce((
     select array_agg(u order by first_pos) from (
       select trim(x) as u, min(pos) as first_pos

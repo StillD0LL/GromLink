@@ -1,6 +1,6 @@
 // Entry card + feed grid with like/bookmark toggles.
 import { esc, plain, $$ } from '../lib/dom.js';
-import { catById, myMarks, setLike, setBookmark } from '../lib/api.js';
+import { catById, entryTitle, myMarks, setLike, setBookmark } from '../lib/api.js';
 import { auth, requireAuth } from '../lib/auth.js';
 import { href } from '../lib/router.js';
 import { timeAgo, hostOf, favicon, toast, errMsg } from '../lib/ui.js';
@@ -28,13 +28,13 @@ export function entryCard(e) {
     : '';
   return `
   <article class="card ${imgs.length ? 'card--img' : ''}" data-id="${e.id}" data-cat="${e.category}">
-    <a class="card__link" href="#/e/${e.id}" aria-label="${esc(e.title)}"></a>
+    <a class="card__link" href="#/e/${e.id}" aria-label="${esc(entryTitle(e))}"></a>
     ${cover}
     <header class="card__head">
       <span class="chip chip--${e.category}">${c.icon} ${c.label}</span>
       ${host}
     </header>
-    <h3 class="card__title">${esc(e.title)}</h3>
+    <h3 class="card__title ${e.title ? '' : 'is-untitled'}">${esc(entryTitle(e))}</h3>
     ${desc ? `<p class="card__desc">${esc(desc)}${e.description.length > 180 ? '…' : ''}</p>` : ''}
     ${e.tags?.length ? `<div class="tags">${e.tags.map((t) => `<a class="tag" href="${href('/browse', { tag: t })}">#${esc(t)}</a>`).join('')}</div>` : ''}
     <footer class="card__foot">

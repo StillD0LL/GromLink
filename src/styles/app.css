@@ -492,3 +492,6 @@ img.is-broken { visibility: hidden; }
   .gallery__nav, .lightbox__nav { width: 36px; height: 52px; font-size: 28px; }
   .gallery__tool { padding: 0 8px; }
 }
+
+/* Image entries posted without a title */
+.card__title.is-untitled, .entry__title.is-untitled { color: var(--muted, #a49a8a); font-style: italic; }

@@ -1,6 +1,6 @@
 // Profile customization.
 import { html, esc, A } from '../lib/dom.js';
-import { updateProfile, uploadImage, handleTaken, listEntries } from '../lib/api.js';
+import { updateProfile, uploadImage, handleTaken, listEntries, entryTitle } from '../lib/api.js';
 import { configured } from '../lib/supabase.js';
 import { auth, requireAuth, refreshProfile, signOut } from '../lib/auth.js';
 import { go } from '../lib/router.js';
@@ -208,7 +208,7 @@ export async function settingsPage(root) {
     .then(({ data }) => {
       form.pinned_entry.insertAdjacentHTML(
         'beforeend',
-        data.map((e) => `<option value="${e.id}" ${e.id === s.pinned_entry ? 'selected' : ''}>${esc(e.title)}</option>`).join(''),
+        data.map((e) => `<option value="${e.id}" ${e.id === s.pinned_entry ? 'selected' : ''}>${esc(entryTitle(e))}</option>`).join(''),
       );
     })
     .catch(() => {});
