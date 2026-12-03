@@ -5,7 +5,7 @@ A community site, themed with Duet Night Abyss art, where people share **links, 
 - Browse, search and filter entries by type and tag; sort by newest or most liked.
 - Share images by link (paste or drag them in from other web pages). Several images make a gallery with a full-screen viewer. Images display as WebP through the free [wsrv.nl](https://wsrv.nl) proxy, and the Download button saves the original file format.
 - Sign in with **Google (Gmail)** or an emailed sign-in link to post entries, like, comment and bookmark.
-- Fully customizable profiles: display name, handle, bio (Markdown), avatar, banner (game art or upload), accent color, light/dark theme, social links and a pinned entry.
+- Fully customizable profiles: display name, handle, bio (Markdown), avatar and banner (game art or any image link; nothing is uploaded), accent color, light/dark theme, social links and a pinned entry.
 - Every profile has a **Contributions** tab listing all of that user's entries, plus Liked, Bookmarks (private) and About tabs.
 
 Static Vite + vanilla JS site on GitHub Pages; data and sign-in on a free [Supabase](https://supabase.com) project. **Start with [SETUP.md](SETUP.md).**
@@ -21,6 +21,6 @@ npm run build    # static build in dist/
 - `src/pages/`: home, browse, entry, submit/edit, profile, settings, login
 - `src/components/`: entry card + grid, comments, tag input, avatar
 - `src/styles/`: base (fonts, tokens, loader, modal) and app styles
-- `supabase/schema.sql`: tables, Row Level Security, triggers and the avatar storage bucket
+- `supabase/schema.sql`: tables, Row Level Security, triggers (no file storage is used)
 
 Game art, fonts and music in `public/assets/` belong to Pan Studio / Hero Games. This is a fan project, not affiliated with them.

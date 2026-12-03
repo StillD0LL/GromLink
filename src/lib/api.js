@@ -138,14 +138,6 @@ export async function handleTaken(handle) {
   return Boolean(data && data.id !== auth.user?.id);
 }
 
-/** Upload an avatar/banner image (≤2 MB) and return its public URL. */
-export async function uploadImage(file, kind) {
-  const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const path = `${auth.user.id}/${kind}-${Date.now()}.${ext}`;
-  check(await sb.storage.from('avatars').upload(path, file, { upsert: true, contentType: file.type }));
-  return sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
-}
-
 // ---------- GitHub metadata (public API, cached) ----------
 
 export function parseGithub(url) {

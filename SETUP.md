@@ -2,12 +2,12 @@
 
 The site is static (GitHub Pages). Posts, profiles, likes, comments and bookmarks live in a free **Supabase** project. No credit card is needed.
 
-Free plan limits (enough for a hobby community): 500 MB database, 1 GB file storage (used only for avatars and banners), 50,000 monthly active users.
+Free plan limits (enough for a hobby community): 500 MB database, 1 GB file storage (not used: avatars, banners and shared images are all links to images hosted elsewhere), 50,000 monthly active users.
 A free project **pauses after about 7 days with no visits**. If that happens, open the Supabase dashboard and click **Restore project**.
 
 ## 1. Create the Supabase project
 1. Sign up at https://supabase.com (GitHub login works) and click **New project**. Pick any name, a strong database password and the region closest to your users.
-2. When it is ready, open **SQL Editor → New query**, paste the whole of [`supabase/schema.sql`](supabase/schema.sql) and click **Run**. It creates the tables, security rules and the `avatars` storage bucket. It is safe to run again after updates.
+2. When it is ready, open **SQL Editor → New query**, paste the whole of [`supabase/schema.sql`](supabase/schema.sql) and click **Run**. It creates the tables and security rules. It is safe to run again after updates.
 
 ## 2. Turn on sign-in
 The site offers two ways to sign in: **Continue with Google** and **Email me a sign-in link**. Neither uses passwords. Do the three parts below in order. Menu names can shift slightly as Supabase and Google update their dashboards; if a name doesn't match exactly, look for the closest one.

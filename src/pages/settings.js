@@ -1,14 +1,13 @@
 // Profile customization.
 import { html, esc, A } from '../lib/dom.js';
-import { updateProfile, uploadImage, handleTaken, listEntries, entryTitle } from '../lib/api.js';
+import { updateProfile, handleTaken, listEntries, entryTitle } from '../lib/api.js';
 import { configured } from '../lib/supabase.js';
 import { auth, requireAuth, refreshProfile, signOut } from '../lib/auth.js';
 import { go } from '../lib/router.js';
 import { BANNERS, ACCENTS, bannerSrc } from '../lib/banners.js';
 import { avatar } from '../components/avatar.js';
 import { toast, errMsg, emptyState } from '../lib/ui.js';
-
-const MAX_IMG = 2 * 1024 * 1024;
+import { isHttpUrl, urlsFromTransfer } from '../lib/images.js';
 
 export async function settingsPage(root) {
   if (!configured) return (root.innerHTML = `<div class="wrap page-pad">${emptyState('The database is not connected yet. See SETUP.md.')}</div>`);
@@ -56,20 +55,20 @@ export async function settingsPage(root) {
         <div class="avatar-edit">
           <span data-av></span>
           <div class="avatar-edit__btns">
-            <label class="btn btn--ghost btn--sm">Upload image<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden data-up="avatar"></label>
             ${googleAvatar ? `<button type="button" class="btn btn--ghost btn--sm" data-av-google>Use Google picture</button>` : ''}
             <button type="button" class="btn btn--ghost btn--sm" data-av-clear>Remove</button>
           </div>
         </div>
-        <small class="field__hint">PNG, JPG, WEBP or GIF, up to 2 MB.</small>
+        <input class="input" type="url" inputmode="url" maxlength="500" data-img-url="avatar" placeholder="https://… paste or drag an image here" value="${esc(s.avatar_url && s.avatar_url !== googleAvatar ? s.avatar_url : '')}">
+        <small class="field__hint" data-img-hint="avatar">Paste the link to an image, or drag one in from another web page. Square images work best.</small>
       </div>
       <div class="field">
         <span class="field__label">Banner</span>
         <div class="banner-pick">
           ${BANNERS.map((b) => `<button type="button" class="banner-opt" data-banner="preset:${b}" style="background-image:url('${A(b)}')" aria-label="Preset banner"></button>`).join('')}
-          <label class="banner-opt banner-opt--up">＋ Upload<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden data-up="banner"></label>
         </div>
-        <small class="field__hint">Pick game art or upload your own (wide images work best, up to 2 MB).</small>
+        <input class="input" type="url" inputmode="url" maxlength="500" data-img-url="banner" placeholder="Or use your own: https://… paste or drag an image here" value="${esc(/^https?:/i.test(s.banner_url || '') ? s.banner_url : '')}">
+        <small class="field__hint" data-img-hint="banner">Pick game art, or paste the link to your own image (wide images work best).</small>
       </div>
 
       <h2 class="sec-title sec-title--sm">Style</h2>
@@ -162,13 +161,22 @@ export async function settingsPage(root) {
 
   el.addEventListener('click', (e) => {
     const t = e.target;
-    if (t.closest('[data-banner]')) (s.banner_url = t.closest('[data-banner]').dataset.banner), drawPreview();
+    if (t.closest('[data-banner]')) {
+      s.banner_url = t.closest('[data-banner]').dataset.banner;
+      el.querySelector('[data-img-url="banner"]').value = '';
+      resetHint('banner');
+      drawPreview();
+    }
     else if (t.closest('[data-accent]')) {
       s.accent = t.closest('[data-accent]').dataset.accent;
       el.querySelector('[data-accent-custom]').value = s.accent;
       drawPreview();
-    } else if (t.closest('[data-av-google]')) (s.avatar_url = googleAvatar), drawPreview();
-    else if (t.closest('[data-av-clear]')) (s.avatar_url = ''), drawPreview();
+    } else if (t.closest('[data-av-google]') || t.closest('[data-av-clear]')) {
+      s.avatar_url = t.closest('[data-av-google]') ? googleAvatar : '';
+      el.querySelector('[data-img-url="avatar"]').value = '';
+      resetHint('avatar');
+      drawPreview();
+    }
     else if (t.closest('[data-add-link]')) {
       s.links.push({ label: '', url: '' });
       drawLinks();
@@ -183,25 +191,53 @@ export async function settingsPage(root) {
     if (row) s.links[+row.dataset.i][e.target.dataset.k] = e.target.value;
   });
 
-  el.querySelectorAll('input[type="file"][data-up]').forEach((inp) =>
-    inp.addEventListener('change', async () => {
-      const file = inp.files[0];
-      inp.value = '';
-      if (!file) return;
-      if (file.size > MAX_IMG) return toast('That image is over 2 MB.', 'error');
-      if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) return toast('Use a PNG, JPG, WEBP or GIF image.', 'error');
-      toast('Uploading…');
-      try {
-        const url = await uploadImage(file, inp.dataset.up);
-        if (inp.dataset.up === 'avatar') s.avatar_url = url;
-        else s.banner_url = url;
-        drawPreview();
-        toast('Uploaded. Save to keep it.');
-      } catch (err) {
-        toast(errMsg(err), 'error');
-      }
-    }),
-  );
+  // Avatar and banner come from image links (no uploads, so Supabase storage stays empty).
+  const IMG_HINT = {
+    avatar: 'Paste the link to an image, or drag one in from another web page. Square images work best.',
+    banner: 'Pick game art, or paste the link to your own image (wide images work best).',
+  };
+  const resetHint = (kind) => {
+    const hint = el.querySelector(`[data-img-hint="${kind}"]`);
+    hint.classList.remove('bad');
+    hint.textContent = IMG_HINT[kind];
+    return hint;
+  };
+  const setImg = (kind, url) => {
+    const hint = resetHint(kind);
+    if (!url) {
+      if (kind === 'avatar') s.avatar_url = '';
+      else if (/^https?:/i.test(s.banner_url || '')) s.banner_url = '';
+      return drawPreview();
+    }
+    if (!isHttpUrl(url) || url.length > 500) {
+      hint.classList.add('bad');
+      hint.textContent = 'Enter a full image link starting with https://';
+      return;
+    }
+    if (kind === 'avatar') s.avatar_url = url;
+    else s.banner_url = url;
+    drawPreview();
+    // Warn when the image won't show (wrong link, or its site blocks embedding).
+    const probe = new Image();
+    probe.referrerPolicy = 'no-referrer';
+    probe.onerror = () => {
+      if ((kind === 'avatar' ? s.avatar_url : s.banner_url) !== url) return;
+      hint.classList.add('bad');
+      hint.textContent = "That image couldn't be loaded. Check the link is to an image file, and that its site allows embedding.";
+    };
+    probe.src = url;
+  };
+  el.querySelectorAll('[data-img-url]').forEach((inp) => {
+    const kind = inp.dataset.imgUrl;
+    inp.addEventListener('change', () => setImg(kind, inp.value.trim()));
+    inp.addEventListener('dragover', (e) => e.preventDefault());
+    inp.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const { urls, localFiles } = urlsFromTransfer(e.dataTransfer);
+      if (urls[0]) (inp.value = urls[0]), setImg(kind, urls[0]);
+      else if (localFiles) toast('Files from your device can’t be used. Drag an image from a web page, or paste its link.', 'error');
+    });
+  });
 
   // pinned entry options
   listEntries({ author: p.id, size: 100 })
@@ -223,6 +259,12 @@ export async function settingsPage(root) {
     const problems = [];
     if (!/^[a-z0-9_]{3,24}$/.test(s.handle)) problems.push('The handle needs 3–24 lowercase letters, numbers or underscores.');
     if (bad) problems.push(`“${bad.url}” is not a full link (start with https://).`);
+    // Pick up an image link typed just before pressing Save.
+    el.querySelectorAll('[data-img-url]').forEach((inp) => {
+      const v = inp.value.trim();
+      if (v && !(isHttpUrl(v) && v.length <= 500)) problems.push(`The ${inp.dataset.imgUrl} link must be a full image link starting with https://`);
+      else if (v) setImg(inp.dataset.imgUrl, v);
+    });
     if (problems.length) {
       errBox.textContent = problems.join(' ');
       errBox.hidden = false;

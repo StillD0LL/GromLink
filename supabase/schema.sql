@@ -47,7 +47,9 @@ begin
     new.id,
     candidate,
     left(coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name', candidate), 40),
-    left(coalesce(new.raw_user_meta_data ->> 'avatar_url', ''), 500)
+    case when coalesce(new.raw_user_meta_data ->> 'avatar_url', '') ~* '^https?://[^\s]+$'
+              and char_length(new.raw_user_meta_data ->> 'avatar_url') <= 500
+         then new.raw_user_meta_data ->> 'avatar_url' else '' end
   );
   return new;
 end;
@@ -111,6 +113,15 @@ alter table public.entries add constraint entries_images_check
   check (cardinality(images) <= 20 and public.all_http_urls(images));
 alter table public.entries add constraint entries_link_or_images
   check (url <> '' or cardinality(images) > 0);
+
+-- Avatars and banners are image links (or the bundled game art for banners), never uploads.
+-- "not valid" keeps any older rows as they are and checks every new change.
+alter table public.profiles drop constraint if exists profiles_avatar_url_link;
+alter table public.profiles drop constraint if exists profiles_banner_url_link;
+alter table public.profiles add constraint profiles_avatar_url_link
+  check (avatar_url = '' or avatar_url ~* '^https?://[^\s]+$') not valid;
+alter table public.profiles add constraint profiles_banner_url_link
+  check (banner_url = '' or banner_url ~* '^https?://[^\s]+$' or banner_url ~ '^preset:imgs/[a-z0-9/_.-]+$') not valid;
 
 -- pinned_entry must point at an entry (added after entries exists).
 do $$ begin
@@ -302,27 +313,15 @@ grant update (handle, display_name, bio, avatar_url, banner_url, accent, theme, 
   on public.profiles to authenticated;
 
 -- ---------------------------------------------------------------------
--- Storage: public "avatars" bucket for avatar + banner images (2 MB, images only).
--- Files live under "<user id>/..." and only that user can write there.
+-- Storage: not used. Avatars and banners are image links, so nobody can upload
+-- files and the free storage quota stays empty. Older projects had an "avatars"
+-- bucket: its upload rules are removed here, and files already in it stay viewable.
 -- ---------------------------------------------------------------------
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('avatars', 'avatars', true, 2097152, array['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
-on conflict (id) do update
-  set public = excluded.public,
-      file_size_limit = excluded.file_size_limit,
-      allowed_mime_types = excluded.allowed_mime_types;
-
+drop policy if exists "avatars own insert" on storage.objects;
+drop policy if exists "avatars own update" on storage.objects;
+drop policy if exists "avatars own delete" on storage.objects;
 drop policy if exists "avatars public read" on storage.objects;
-drop policy if exists "avatars own insert"  on storage.objects;
-drop policy if exists "avatars own update"  on storage.objects;
-drop policy if exists "avatars own delete"  on storage.objects;
 create policy "avatars public read" on storage.objects for select using (bucket_id = 'avatars');
-create policy "avatars own insert" on storage.objects for insert to authenticated
-  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
-create policy "avatars own update" on storage.objects for update to authenticated
-  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
-create policy "avatars own delete" on storage.objects for delete to authenticated
-  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- ---------------------------------------------------------------------
 -- Tell Supabase's API to reload the table layout right away, so new columns

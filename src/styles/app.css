@@ -288,7 +288,8 @@ a.tag:hover, .tag.is-on { background: rgba(216, 182, 120, 0.22); }
 .banner-opt { aspect-ratio: 16 / 7; border-radius: var(--radius); background: center / cover; border: 2px solid transparent; opacity: 0.75; transition: 0.15s; }
 .banner-opt:hover { opacity: 1; }
 .banner-opt.is-on { border-color: var(--gold); opacity: 1; }
-.banner-opt--up { display: grid; place-items: center; border: 1px dashed var(--line); color: var(--gold-2); cursor: pointer; font-size: 13px; opacity: 1; }
+.banner-pick + .input, .avatar-edit + .input { margin-top: 10px; }
+.field__hint.bad { color: #e88; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch { width: 32px; height: 32px; border-radius: 50%; background: var(--c); border: 2px solid transparent; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.4); }
 .swatch.is-on { border-color: #fff; }
