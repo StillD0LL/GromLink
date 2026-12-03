@@ -317,3 +317,9 @@ create policy "avatars own update" on storage.objects for update to authenticate
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "avatars own delete" on storage.objects for delete to authenticated
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ---------------------------------------------------------------------
+-- Tell Supabase's API to reload the table layout right away, so new columns
+-- (like entries.images) work without waiting for its cache to refresh.
+-- ---------------------------------------------------------------------
+notify pgrst, 'reload schema';
