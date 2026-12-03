@@ -5,6 +5,7 @@ import { auth, requireAuth } from '../lib/auth.js';
 import { href } from '../lib/router.js';
 import { timeAgo, hostOf, favicon, toast, errMsg } from '../lib/ui.js';
 import { avatar } from './avatar.js';
+import { webp } from '../lib/images.js';
 
 export function entryCard(e) {
   const c = catById(e.category);
@@ -16,12 +17,22 @@ export function entryCard(e) {
       .replace(/^\s{0,3}(#{1,6}|>|[-*]|\d+[.)])\s+/gm, '')
       .replace(/(\*\*|__|~~|`|\*)/g, ''),
   ).slice(0, 180);
+  const imgs = e.images || [];
+  const host = e.url
+    ? `<span class="card__host"><img src="${esc(favicon(e.url))}" alt="" loading="lazy" onerror="this.remove()">${esc(hostOf(e.url))}</span>`
+    : `<span class="card__host">${imgs.length} image${imgs.length === 1 ? '' : 's'}</span>`;
+  const cover = imgs.length
+    ? `<div class="card__cover"><img src="${esc(webp(imgs[0], 640))}" data-src="${esc(imgs[0])}" alt="" loading="lazy" decoding="async">${
+        imgs.length > 1 ? `<span class="card__count">🖼 ${imgs.length}</span>` : ''
+      }</div>`
+    : '';
   return `
-  <article class="card" data-id="${e.id}" data-cat="${e.category}">
+  <article class="card ${imgs.length ? 'card--img' : ''}" data-id="${e.id}" data-cat="${e.category}">
     <a class="card__link" href="#/e/${e.id}" aria-label="${esc(e.title)}"></a>
+    ${cover}
     <header class="card__head">
       <span class="chip chip--${e.category}">${c.icon} ${c.label}</span>
-      <span class="card__host"><img src="${esc(favicon(e.url))}" alt="" loading="lazy" onerror="this.remove()">${esc(hostOf(e.url))}</span>
+      ${host}
     </header>
     <h3 class="card__title">${esc(e.title)}</h3>
     ${desc ? `<p class="card__desc">${esc(desc)}${e.description.length > 180 ? '…' : ''}</p>` : ''}

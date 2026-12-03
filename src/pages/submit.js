@@ -6,13 +6,14 @@ import { auth, requireAuth } from '../lib/auth.js';
 import { go } from '../lib/router.js';
 import { markdown } from '../lib/markdown.js';
 import { tagInput } from '../components/tagInput.js';
+import { imagePicker } from '../components/imagePicker.js';
 import { toast, errMsg, loading, emptyState } from '../lib/ui.js';
 
 export async function submitPage(root, { params }) {
   if (!configured) return (root.innerHTML = `<div class="wrap page-pad">${emptyState('The database is not connected yet. See SETUP.md.')}</div>`);
   if (!requireAuth()) return;
 
-  let entry = { title: '', url: '', description: '', category: 'link', tags: [] };
+  let entry = { title: '', url: '', description: '', category: 'link', tags: [], images: [] };
   if (params.id) {
     root.innerHTML = `<div class="wrap page-pad">${loading()}</div>`;
     const e = await getEntry(params.id).catch(() => null);
@@ -25,7 +26,7 @@ export async function submitPage(root, { params }) {
   const el = html(`<div class="wrap wrap--narrow page-pad submit">
     <header class="page-head">
       <h1 class="page-title">${editing ? 'Edit entry' : 'Share an entry'}</h1>
-      <p class="muted">${editing ? 'Update your entry.' : 'Post a link to something useful: a site, a download, a repo, a guide or a tool.'}</p>
+      <p class="muted">${editing ? 'Update your entry.' : 'Post a link to something useful (a site, a download, a repo, a guide or a tool) or share images.'}</p>
     </header>
     <form class="form panel" novalidate>
       <fieldset class="field">
@@ -38,13 +39,18 @@ export async function submitPage(root, { params }) {
       </fieldset>
 
       <label class="field">
-        <span class="field__label">Link <em>*</em></span>
+        <span class="field__label">Link <em data-url-req>*</em> <small class="muted" data-url-opt hidden>(optional when you add images)</small></span>
         <div class="field__row">
-          <input class="input" name="url" type="url" required maxlength="1000" placeholder="https://…" value="${esc(entry.url)}">
+          <input class="input" name="url" type="url" maxlength="1000" placeholder="https://…" value="${esc(entry.url)}">
           <button type="button" class="btn btn--ghost" data-gh hidden>Fill from GitHub</button>
         </div>
         <small class="field__hint">Files must be hosted elsewhere (Google Drive, Mega, GitHub Releases, Nexus…). Paste the page or download link.</small>
       </label>
+
+      <div class="field">
+        <span class="field__label">Images <small class="muted">(optional, several images become a gallery)</small></span>
+        <div data-images></div>
+      </div>
 
       <label class="field">
         <span class="field__label">Title <em>*</em></span>
@@ -78,6 +84,28 @@ export async function submitPage(root, { params }) {
   const form = el.querySelector('form');
   const tags = tagInput(entry.tags);
   el.querySelector('[data-tags]').append(tags.el);
+  const pics = imagePicker(entry.images || []);
+  el.querySelector('[data-images]').append(pics.el);
+  const syncUrlReq = () => {
+    const has = pics.value.length > 0;
+    el.querySelector('[data-url-req]').hidden = has;
+    el.querySelector('[data-url-opt]').hidden = !has;
+    // a post that is only pictures: switch the type from the default "Website" to "Images"
+    if (has && !form.url.value.trim() && form.category.value === 'link') form.querySelector('input[value="image"]').checked = true;
+  };
+  pics.el.addEventListener('change', syncUrlReq);
+  syncUrlReq();
+
+  // Dropping an image anywhere on this page adds it (instead of the browser opening it).
+  const onDragOver = (e) => e.preventDefault();
+  const onDrop = (e) => {
+    e.preventDefault();
+    if (e.target.closest?.('input, textarea')) return;
+    pics.fromTransfer(e.dataTransfer);
+    pics.flash();
+  };
+  addEventListener('dragover', onDragOver);
+  addEventListener('drop', onDrop);
   const ghBtn = el.querySelector('[data-gh]');
   const errBox = el.querySelector('.form__err');
   const desc = form.description;
@@ -129,9 +157,11 @@ export async function submitPage(root, { params }) {
       title: form.title.value.trim(),
       description: desc.value,
       tags: tags.value,
+      images: pics.value,
     };
     const problems = [];
-    if (!/^https?:\/\/\S+\.\S+/i.test(data.url)) problems.push('Enter a full link starting with http:// or https://');
+    if (!data.url && !data.images.length) problems.push('Add a link, at least one image, or both.');
+    else if (data.url && !/^https?:\/\/\S+\.\S+/i.test(data.url)) problems.push('Enter a full link starting with http:// or https://');
     if (data.title.length < 3) problems.push('The title needs at least 3 characters.');
     if (problems.length) {
       errBox.textContent = problems.join(' ');
@@ -150,4 +180,9 @@ export async function submitPage(root, { params }) {
       btn.disabled = false;
     }
   });
+
+  return () => {
+    removeEventListener('dragover', onDragOver);
+    removeEventListener('drop', onDrop);
+  };
 }

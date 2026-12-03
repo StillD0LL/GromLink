@@ -65,10 +65,11 @@ create table if not exists public.entries (
   id            uuid primary key default gen_random_uuid(),
   author_id     uuid not null references public.profiles (id) on delete cascade,
   title         text not null check (char_length(title) between 3 and 120),
-  url           text not null check (url ~* '^https?://[^\s]+$' and char_length(url) <= 1000),
+  url           text not null default '',  -- checks for url, category and images are added below
   description   text not null default '' check (char_length(description) <= 8000),
-  category      text not null check (category in ('link', 'file', 'repo', 'guide', 'tool', 'other')),
+  category      text not null,
   tags          text[] not null default '{}' check (cardinality(tags) <= 8),
+  images        text[] not null default '{}',  -- image URLs shown as a gallery
   like_count    int not null default 0,
   comment_count int not null default 0,
   created_at    timestamptz not null default now(),
@@ -81,6 +82,30 @@ create index if not exists entries_likes_idx   on public.entries (like_count des
 create index if not exists entries_author_idx  on public.entries (author_id, created_at desc);
 create index if not exists entries_tags_idx    on public.entries using gin (tags);
 create index if not exists entries_search_idx  on public.entries using gin (search);
+
+-- Upgrade older installs: image gallery column.
+alter table public.entries add column if not exists images text[] not null default '{}';
+
+-- True when every element is an http(s) URL of sensible length.
+create or replace function public.all_http_urls(urls text[])
+returns boolean language sql immutable as $$
+  select coalesce(bool_and(u ~* '^https?://[^\s]+$' and char_length(u) <= 1000), true) from unnest(urls) as u;
+$$;
+
+-- (Re)create the entry checks so re-running this file upgrades existing projects.
+alter table public.entries drop constraint if exists entries_url_check;
+alter table public.entries drop constraint if exists entries_category_check;
+alter table public.entries drop constraint if exists entries_images_check;
+alter table public.entries drop constraint if exists entries_link_or_images;
+alter table public.entries alter column url set default '';
+alter table public.entries add constraint entries_url_check
+  check (url = '' or (url ~* '^https?://[^\s]+$' and char_length(url) <= 1000));
+alter table public.entries add constraint entries_category_check
+  check (category in ('link', 'file', 'repo', 'guide', 'tool', 'image', 'other'));
+alter table public.entries add constraint entries_images_check
+  check (cardinality(images) <= 20 and public.all_http_urls(images));
+alter table public.entries add constraint entries_link_or_images
+  check (url <> '' or cardinality(images) > 0);
 
 -- pinned_entry must point at an entry (added after entries exists).
 do $$ begin
@@ -163,6 +188,16 @@ begin
     select array_agg(distinct t) from (
       select left(lower(trim(x)), 24) as t from unnest(new.tags) as x
     ) s where t <> ''
+  ), '{}');
+  -- images: trimmed, no blanks, no duplicates, original order kept
+  new.url := trim(coalesce(new.url, ''));
+  new.images := coalesce((
+    select array_agg(u order by first_pos) from (
+      select trim(x) as u, min(pos) as first_pos
+      from unnest(new.images) with ordinality as a(x, pos)
+      where trim(x) <> ''
+      group by trim(x)
+    ) s
   ), '{}');
   new.search :=
     setweight(to_tsvector('simple', coalesce(new.title, '')), 'A') ||

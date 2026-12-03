@@ -8,9 +8,10 @@ import { markdown } from '../lib/markdown.js';
 import { applyMarks, onActClick, renderGrid } from '../components/entryCard.js';
 import { commentList } from '../components/commentList.js';
 import { avatar } from '../components/avatar.js';
+import { gallery } from '../components/gallery.js';
 import { fmtDate, timeAgo, hostOf, favicon, toast, errMsg, confirmDialog, loading, emptyState, errorState } from '../lib/ui.js';
 
-const VISIT = { link: 'Visit website', file: 'Go to download', repo: 'Open repository', guide: 'Read guide', tool: 'Open tool', other: 'Open link' };
+const VISIT = { link: 'Visit website', file: 'Go to download', repo: 'Open repository', guide: 'Read guide', tool: 'Open tool', image: 'Open source', other: 'Open link' };
 
 export async function entryPage(root, { params, query }) {
   root.innerHTML = `<div class="wrap page-pad">${loading()}</div>`;
@@ -36,11 +37,12 @@ export async function entryPage(root, { params, query }) {
         <header class="entry__head">
           <span class="chip chip--${e.category}">${c.icon} ${c.label}</span>
           <h1 class="entry__title">${esc(e.title)}</h1>
-          <a class="entry__url" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">
-            <img src="${esc(favicon(e.url))}" alt="" onerror="this.remove()">${esc(hostOf(e.url))}<span class="muted entry__path">${esc(e.url.replace(/^https?:\/\/[^/]+/, '').slice(0, 80))}</span></a>
+          ${e.url ? `<a class="entry__url" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">
+            <img src="${esc(favicon(e.url))}" alt="" onerror="this.remove()">${esc(hostOf(e.url))}<span class="muted entry__path">${esc(e.url.replace(/^https?:\/\/[^/]+/, '').slice(0, 80))}</span></a>` : ''}
         </header>
+        <div class="gallery-slot"></div>
         <div class="entry__actions">
-          <a class="btn-gold" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">${VISIT[e.category]} ↗</a>
+          ${e.url ? `<a class="btn-gold" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">${VISIT[e.category] || 'Open link'} ↗</a>` : ''}
           <button class="act act--big act--like" data-act="like" aria-pressed="false"><span class="act__ico">♥</span><span class="act__n">${e.like_count}</span><span class="act__lbl">Like</span></button>
           <button class="act act--big act--save" data-act="save" aria-pressed="false"><span class="act__ico">🔖</span><span class="act__lbl">Bookmark</span></button>
           <button class="act act--big" data-copy><span class="act__ico">⧉</span><span class="act__lbl">Copy link</span></button>
@@ -71,6 +73,8 @@ export async function entryPage(root, { params, query }) {
   </div>`);
   root.innerHTML = '';
   root.append(el);
+
+  if (e.images?.length) el.querySelector('.gallery-slot').append(gallery(e.images, { title: e.title }));
 
   el.querySelector('.entry__actions').addEventListener('click', onActClick);
   applyMarks(el, [e.id]);

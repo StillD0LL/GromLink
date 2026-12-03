@@ -8,6 +8,7 @@ export const CATEGORIES = [
   { id: 'repo', label: 'Repository', icon: '⌥', hint: 'A GitHub / GitLab repository' },
   { id: 'guide', label: 'Guide', icon: '📜', hint: 'A tutorial, walkthrough or write-up' },
   { id: 'tool', label: 'Tool', icon: '🛠', hint: 'An app, calculator, planner or utility' },
+  { id: 'image', label: 'Images', icon: '🖼', hint: 'Screenshots, art or a gallery from image links' },
   { id: 'other', label: 'Other', icon: '✦', hint: 'Anything else worth sharing' },
 ];
 export const catById = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES.at(-1);
@@ -48,6 +49,7 @@ export async function saveEntry(fields, id) {
     description: fields.description.trim(),
     category: fields.category,
     tags: fields.tags,
+    images: fields.images || [],
   };
   if (id) return check(await sb.from('entries').update(row).eq('id', id).select('id').single());
   return check(await sb.from('entries').insert({ ...row, author_id: auth.user.id }).select('id').single());

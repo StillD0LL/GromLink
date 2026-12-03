@@ -5,6 +5,7 @@ import { configured } from './lib/supabase.js';
 import { auth, initAuth, onAuthChange, signOut, takeAfterLogin } from './lib/auth.js';
 import { route, startRouter } from './lib/router.js';
 import { avatar } from './components/avatar.js';
+import { webpFallback } from './lib/images.js';
 import { homePage } from './pages/home.js';
 import { browsePage } from './pages/browse.js';
 import { entryPage } from './pages/entry.js';
@@ -106,6 +107,10 @@ function showNotice() {
   if (configured) return;
   $('#notice').innerHTML = `<div class="notice">Read-only preview: no database is connected. Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> (see SETUP.md).</div>`;
 }
+
+// If the WebP proxy can't load a shared image, show the original URL instead.
+// (error events don't bubble, so listen in the capture phase)
+document.addEventListener('error', (e) => e.target?.matches?.('img[data-src]') && webpFallback(e.target), true);
 
 // ---------- boot ----------
 async function boot() {

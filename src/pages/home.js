@@ -13,6 +13,7 @@ const TILE_ART = {
   repo: 'imgs/worldview/1-3-3.webp',
   guide: 'imgs/worldview/1-3-4.webp',
   tool: 'imgs/worldview/1-3-8.webp',
+  image: 'imgs/news/default.jpg',
   other: 'imgs/worldview/pc/bg.jpg',
 };
 
