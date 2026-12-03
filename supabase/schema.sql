@@ -242,8 +242,21 @@ create policy "comments readable"    on public.comments for select using (true);
 create policy "comments self insert" on public.comments for insert with check (auth.uid() = author_id);
 create policy "comments self delete" on public.comments for delete using (auth.uid() = author_id);
 
--- Stop clients from changing a profile's id or created_at.
-revoke update on public.profiles from anon, authenticated;
+-- ---------------------------------------------------------------------
+-- Table access for the website's API keys. Newer Supabase projects don't grant
+-- this automatically, so grant exactly what the site needs; the RLS policies
+-- above still decide which rows each user may touch.
+-- ---------------------------------------------------------------------
+grant usage on schema public to anon, authenticated;
+
+revoke all on public.profiles, public.entries, public.likes, public.bookmarks, public.comments from anon, authenticated;
+grant select on public.profiles, public.entries, public.likes, public.comments to anon, authenticated;
+grant insert, update, delete on public.entries to authenticated;
+grant insert, delete on public.likes, public.comments to authenticated;
+grant select, insert, delete on public.bookmarks to authenticated;
+grant execute on function public.popular_tags(int) to anon, authenticated;
+
+-- Profiles: only these columns can be edited (not id or created_at).
 grant update (handle, display_name, bio, avatar_url, banner_url, accent, theme, links, pinned_entry)
   on public.profiles to authenticated;
 
