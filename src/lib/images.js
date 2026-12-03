@@ -11,9 +11,16 @@ export function webp(url, w = 1600) {
 
 /** If the WebP proxy can't fetch an image, fall back to the original URL. Use as onerror on <img>. */
 export function webpFallback(img) {
+  const failed = img.getAttribute('src');
+  if (img._failedSrc === failed) return; // already handled this failure (two listeners can fire)
+  img._failedSrc = failed;
   const orig = img.dataset.src;
   if (orig && img.src !== orig) img.src = orig;
-  else img.classList.add('is-broken');
+  else {
+    // Neither the proxy nor the original host will serve it here (usually hotlink protection).
+    img.classList.add('is-broken');
+    img.parentElement?.classList.add('img-blocked');
+  }
 }
 
 export const isHttpUrl = (s) => /^https?:\/\/[^\s]+$/i.test(String(s).trim()) && String(s).trim().length <= 1000;

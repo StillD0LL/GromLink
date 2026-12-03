@@ -1,7 +1,7 @@
 // Image gallery for an entry: main viewer + thumbnail strip, full-screen lightbox,
 // WebP display, download in the original format.
 import { html, esc } from '../lib/dom.js';
-import { webp, downloadOriginal } from '../lib/images.js';
+import { webp, webpFallback, downloadOriginal } from '../lib/images.js';
 import { openModal } from '../lib/modal.js';
 import { toast, hostOf } from '../lib/ui.js';
 
@@ -29,7 +29,7 @@ export function gallery(images, { title = '' } = {}) {
   const multi = images.length > 1;
   const el = html(`<section class="gallery ${multi ? '' : 'gallery--single'}" aria-label="Images">
     <div class="gallery__stage">
-      <button class="gallery__main" aria-label="View full size"><img alt="" decoding="async"></button>
+      <button class="gallery__main" aria-label="View full size"><img alt="" decoding="async" referrerpolicy="no-referrer"></button>
       ${multi ? `<button class="gallery__nav gallery__nav--prev" aria-label="Previous image">‹</button><button class="gallery__nav gallery__nav--next" aria-label="Next image">›</button>` : ''}
       <div class="gallery__bar">
         ${multi ? `<span class="gallery__pos"></span>` : '<span></span>'}
@@ -39,15 +39,17 @@ export function gallery(images, { title = '' } = {}) {
         </span>
       </div>
     </div>
-    ${multi ? `<ol class="gallery__thumbs">${images.map((u, i) => `<li><button data-i="${i}" aria-label="Image ${i + 1}"><img src="${esc(webp(u, 240))}" data-src="${esc(u)}" alt="" loading="lazy"></button></li>`).join('')}</ol>` : ''}
+    ${multi ? `<ol class="gallery__thumbs">${images.map((u, i) => `<li><button data-i="${i}" aria-label="Image ${i + 1}"><img src="${esc(webp(u, 240))}" data-src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button></li>`).join('')}</ol>` : ''}
   </section>`);
 
   const mainImg = el.querySelector('.gallery__main img');
+  mainImg.addEventListener('error', () => webpFallback(mainImg));
   function show(i) {
     cur = (i + images.length) % images.length;
     const u = images[cur];
     mainImg.dataset.src = u;
     mainImg.classList.remove('is-broken');
+    mainImg.parentElement.classList.remove('img-blocked');
     mainImg.src = webp(u, 1600);
     mainImg.alt = `${title} (image ${cur + 1} of ${images.length})`;
     el.querySelector('[data-orig]').href = u;
@@ -76,7 +78,7 @@ export function lightbox(images, start = 0, { title = '', onMove } = {}) {
   let cur = start;
   const multi = images.length > 1;
   const box = html(`<div class="lightbox">
-    <img class="lightbox__img" alt="">
+    <img class="lightbox__img" alt="" referrerpolicy="no-referrer">
     ${multi ? `<button class="lightbox__nav lightbox__nav--prev" aria-label="Previous image">‹</button><button class="lightbox__nav lightbox__nav--next" aria-label="Next image">›</button>` : ''}
     <div class="lightbox__bar">
       <span class="lightbox__pos"></span>
@@ -85,10 +87,12 @@ export function lightbox(images, start = 0, { title = '', onMove } = {}) {
     </div>
   </div>`);
   const img = box.querySelector('.lightbox__img');
+  img.addEventListener('error', () => webpFallback(img));
   const show = (i) => {
     cur = (i + images.length) % images.length;
     img.dataset.src = images[cur];
     img.classList.remove('is-broken');
+    box.classList.remove('img-blocked');
     img.src = webp(images[cur], 2560);
     img.alt = `${title} (image ${cur + 1} of ${images.length})`;
     box.querySelector('[data-orig]').href = images[cur];

@@ -29,7 +29,7 @@ export function imagePicker(initial = []) {
   function draw() {
     listEl.innerHTML = list
       .map((u, i) => `<li class="imgpick__item" data-i="${i}">
-        <img src="${esc(webp(u, 320))}" data-src="${esc(u)}" alt="" loading="lazy">
+        <img src="${esc(webp(u, 320))}" data-src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">
         <span class="imgpick__n">${i + 1}${i === 0 ? ' · cover' : ''}</span>
         <span class="imgpick__btns">
           <button type="button" data-mv="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move left">◀</button>
