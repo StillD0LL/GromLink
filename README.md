@@ -1,6 +1,13 @@
-# Duet Night Abyss–style homepage (local clone)
+# Abyss Archive
 
-A Vite + vanilla JS full-page site that mirrors the layout, interactions and content of the official Duet Night Abyss site. It is meant for local or private use only: all art, audio, video and text belong to Pan Studio / Hero Games.
+A community site, themed with Duet Night Abyss art, where people share **links, files, GitHub repositories, guides and tools**.
+
+- Browse, search and filter entries by type and tag; sort by newest or most liked.
+- Sign in with **Google (Gmail)** or an emailed sign-in link to post entries, like, comment and bookmark.
+- Fully customizable profiles: display name, handle, bio (Markdown), avatar, banner (game art or upload), accent color, light/dark theme, social links and a pinned entry.
+- Every profile has a **Contributions** tab listing all of that user's entries, plus Liked, Bookmarks (private) and About tabs.
+
+Static Vite + vanilla JS site on GitHub Pages; data and sign-in on a free [Supabase](https://supabase.com) project. **Start with [SETUP.md](SETUP.md).**
 
 ```
 npm install
@@ -8,16 +15,11 @@ npm run dev      # http://localhost:5173
 npm run build    # static build in dist/
 ```
 
-## Data & media
-- `scripts/raw/*.json`: character, weapon, faction, world and English text data extracted from the official site's bundles.
-- `node scripts/sync.mjs --videos`: refetches news from the official API, rebuilds `src/data/site.json`, and downloads any missing assets into `public/assets/` (about 490 MB).
-- The home background and trailer videos are hosted on `video.yingxiong.com`, which refuses direct downloads. To enable them, drop the files in yourself:
-  - `public/assets/video/42145451eb84445fae558d7e76fe43ca.mp4` (home background loop)
-  - `public/assets/video/31e3445c95c543b18c37e7ad25ac09cf.mp4` (trailer behind the play button)
-
-  Until those files are there, the home page shows the poster image with a slow zoom, and the play button explains what is missing.
-
 ## Structure
-- `src/lib/`: pager (wheel/touch/keys + hash routing), BGM player, modal, DOM helpers
-- `src/sections/`: home, roles (plates / character detail / protagonist / weapons), feature (coverflow), world (story + faction), news
-- `src/styles/`: base + section styles
+- `src/lib/`: Supabase client, auth/session, hash router, data API, Markdown renderer, UI helpers, music player, modal
+- `src/pages/`: home, browse, entry, submit/edit, profile, settings, login
+- `src/components/`: entry card + grid, comments, tag input, avatar
+- `src/styles/`: base (fonts, tokens, loader, modal) and app styles
+- `supabase/schema.sql`: tables, Row Level Security, triggers and the avatar storage bucket
+
+Game art, fonts and music in `public/assets/` belong to Pan Studio / Hero Games. This is a fan project, not affiliated with them.

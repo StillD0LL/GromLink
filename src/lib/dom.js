@@ -9,7 +9,7 @@ export function html(str) {
   return t.content.firstElementChild;
 }
 
-export const BASE = import.meta.env.BASE_URL; // "/" in dev, "/MyPageAbyss/" on Pages
+export const BASE = import.meta.env.BASE_URL; // "/" in dev, "/GromLink/" on Pages
 export const A = (p) => `${BASE}assets/${p}`; // asset path shortcut
 
 /** Prefix root-relative "/assets/..." URLs (in data and article HTML) with the base path. */

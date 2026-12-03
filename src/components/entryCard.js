@@ -1,0 +1,92 @@
+// Entry card + feed grid with like/bookmark toggles.
+import { esc, plain, $$ } from '../lib/dom.js';
+import { catById, myMarks, setLike, setBookmark } from '../lib/api.js';
+import { auth, requireAuth } from '../lib/auth.js';
+import { href } from '../lib/router.js';
+import { timeAgo, hostOf, favicon, toast, errMsg } from '../lib/ui.js';
+import { avatar } from './avatar.js';
+
+export function entryCard(e) {
+  const c = catById(e.category);
+  const a = e.author || {};
+  // plain-text preview: drop Markdown syntax, keep link text
+  const desc = plain(
+    (e.description || '')
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/^\s{0,3}(#{1,6}|>|[-*]|\d+[.)])\s+/gm, '')
+      .replace(/(\*\*|__|~~|`|\*)/g, ''),
+  ).slice(0, 180);
+  return `
+  <article class="card" data-id="${e.id}" data-cat="${e.category}">
+    <a class="card__link" href="#/e/${e.id}" aria-label="${esc(e.title)}"></a>
+    <header class="card__head">
+      <span class="chip chip--${e.category}">${c.icon} ${c.label}</span>
+      <span class="card__host"><img src="${esc(favicon(e.url))}" alt="" loading="lazy" onerror="this.remove()">${esc(hostOf(e.url))}</span>
+    </header>
+    <h3 class="card__title">${esc(e.title)}</h3>
+    ${desc ? `<p class="card__desc">${esc(desc)}${e.description.length > 180 ? '…' : ''}</p>` : ''}
+    ${e.tags?.length ? `<div class="tags">${e.tags.map((t) => `<a class="tag" href="${href('/browse', { tag: t })}">#${esc(t)}</a>`).join('')}</div>` : ''}
+    <footer class="card__foot">
+      <a class="card__author" href="#/u/${esc(a.handle)}">${avatar(a, 22)}<span>${esc(a.display_name || a.handle || 'unknown')}</span></a>
+      <span class="card__time" title="${esc(e.created_at)}">${timeAgo(e.created_at)}</span>
+      <span class="card__acts">
+        <button class="act act--like" data-act="like" aria-pressed="false" title="Like"><span class="act__ico">♥</span><span class="act__n">${e.like_count}</span></button>
+        <a class="act" href="#/e/${e.id}?c=1" title="Comments"><span class="act__ico">💬</span><span class="act__n">${e.comment_count}</span></a>
+        <button class="act act--save" data-act="save" aria-pressed="false" title="Bookmark"><span class="act__ico">🔖</span></button>
+      </span>
+    </footer>
+  </article>`;
+}
+
+/** Render entries into a grid element and wire toggles. Appends when append=true. */
+export async function renderGrid(grid, entries, { append = false } = {}) {
+  const htmlStr = entries.map(entryCard).join('');
+  if (append) grid.insertAdjacentHTML('beforeend', htmlStr);
+  else grid.innerHTML = htmlStr;
+  if (!grid.dataset.wired) {
+    grid.dataset.wired = '1';
+    grid.addEventListener('click', onActClick);
+  }
+  await applyMarks(grid, entries.map((e) => e.id));
+}
+
+export async function applyMarks(root, ids) {
+  if (!auth.user || !ids.length) return;
+  try {
+    const { liked, saved } = await myMarks(ids);
+    ids.forEach((id) => {
+      $$(`[data-id="${id}"]`, root).forEach((card) => {
+        card.querySelector('[data-act="like"]')?.setAttribute('aria-pressed', liked.has(id));
+        card.querySelector('[data-act="save"]')?.setAttribute('aria-pressed', saved.has(id));
+      });
+    });
+  } catch {}
+}
+
+/** Shared toggle handler: works for cards and the entry detail page (any [data-id] ancestor). */
+export async function onActClick(ev) {
+  const btn = ev.target.closest('button[data-act]');
+  if (!btn) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  if (!requireAuth()) return;
+  const id = btn.closest('[data-id]').dataset.id;
+  const on = btn.getAttribute('aria-pressed') !== 'true';
+  const n = btn.querySelector('.act__n');
+  btn.setAttribute('aria-pressed', on);
+  if (n) n.textContent = Math.max(0, +n.textContent + (on ? 1 : -1));
+  btn.disabled = true;
+  try {
+    if (btn.dataset.act === 'like') await setLike(id, on);
+    else {
+      await setBookmark(id, on);
+      toast(on ? 'Saved to your bookmarks' : 'Removed from bookmarks');
+    }
+  } catch (e) {
+    btn.setAttribute('aria-pressed', !on);
+    if (n) n.textContent = Math.max(0, +n.textContent + (on ? -1 : 1));
+    toast(errMsg(e), 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}

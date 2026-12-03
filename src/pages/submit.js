@@ -1,0 +1,153 @@
+// Create or edit an entry.
+import { html, esc } from '../lib/dom.js';
+import { CATEGORIES, getEntry, saveEntry, githubRepo, parseGithub } from '../lib/api.js';
+import { configured } from '../lib/supabase.js';
+import { auth, requireAuth } from '../lib/auth.js';
+import { go } from '../lib/router.js';
+import { markdown } from '../lib/markdown.js';
+import { tagInput } from '../components/tagInput.js';
+import { toast, errMsg, loading, emptyState } from '../lib/ui.js';
+
+export async function submitPage(root, { params }) {
+  if (!configured) return (root.innerHTML = `<div class="wrap page-pad">${emptyState('The database is not connected yet. See SETUP.md.')}</div>`);
+  if (!requireAuth()) return;
+
+  let entry = { title: '', url: '', description: '', category: 'link', tags: [] };
+  if (params.id) {
+    root.innerHTML = `<div class="wrap page-pad">${loading()}</div>`;
+    const e = await getEntry(params.id).catch(() => null);
+    if (!e) return (root.innerHTML = `<div class="wrap page-pad">${emptyState('Entry not found.')}</div>`);
+    if (e.author_id !== auth.user.id) return (root.innerHTML = `<div class="wrap page-pad">${emptyState('You can only edit your own entries.')}</div>`);
+    entry = e;
+  }
+  const editing = Boolean(params.id);
+
+  const el = html(`<div class="wrap wrap--narrow page-pad submit">
+    <header class="page-head">
+      <h1 class="page-title">${editing ? 'Edit entry' : 'Share an entry'}</h1>
+      <p class="muted">${editing ? 'Update your entry.' : 'Post a link to something useful: a site, a download, a repo, a guide or a tool.'}</p>
+    </header>
+    <form class="form panel" novalidate>
+      <fieldset class="field">
+        <legend class="field__label">Type</legend>
+        <div class="cat-pick">
+          ${CATEGORIES.map((c) => `
+            <label class="cat-opt"><input type="radio" name="category" value="${c.id}" ${entry.category === c.id ? 'checked' : ''}>
+              <span><b>${c.icon} ${c.label}</b><small>${c.hint}</small></span></label>`).join('')}
+        </div>
+      </fieldset>
+
+      <label class="field">
+        <span class="field__label">Link <em>*</em></span>
+        <div class="field__row">
+          <input class="input" name="url" type="url" required maxlength="1000" placeholder="https://…" value="${esc(entry.url)}">
+          <button type="button" class="btn btn--ghost" data-gh hidden>Fill from GitHub</button>
+        </div>
+        <small class="field__hint">Files must be hosted elsewhere (Google Drive, Mega, GitHub Releases, Nexus…). Paste the page or download link.</small>
+      </label>
+
+      <label class="field">
+        <span class="field__label">Title <em>*</em></span>
+        <input class="input" name="title" required minlength="3" maxlength="120" value="${esc(entry.title)}">
+      </label>
+
+      <div class="field">
+        <div class="field__label field__label--tabs">Description
+          <span class="mini-tabs"><button type="button" class="is-on" data-tab="write">Write</button><button type="button" data-tab="preview">Preview</button></span>
+        </div>
+        <textarea class="input" name="description" rows="9" maxlength="8000" placeholder="What is it, why is it useful, how to use it… Markdown supported: **bold**, *italic*, [links](https://…), lists, \`code\`, # headings">${esc(entry.description)}</textarea>
+        <div class="md md--preview panel" hidden></div>
+        <small class="field__hint"><span data-len>0</span>/8000</small>
+      </div>
+
+      <div class="field">
+        <span class="field__label">Tags <small class="muted">(up to 8)</small></span>
+        <div data-tags></div>
+      </div>
+
+      <p class="form__err" role="alert" hidden></p>
+      <div class="form__actions">
+        <a class="btn btn--ghost" href="${editing ? `#/e/${entry.id}` : '#/'}">Cancel</a>
+        <button class="btn-gold" type="submit">${editing ? 'Save changes' : 'Publish entry'}</button>
+      </div>
+    </form>
+  </div>`);
+  root.innerHTML = '';
+  root.append(el);
+
+  const form = el.querySelector('form');
+  const tags = tagInput(entry.tags);
+  el.querySelector('[data-tags]').append(tags.el);
+  const ghBtn = el.querySelector('[data-gh]');
+  const errBox = el.querySelector('.form__err');
+  const desc = form.description;
+  const preview = el.querySelector('.md--preview');
+  const len = el.querySelector('[data-len]');
+
+  const syncGh = () => (ghBtn.hidden = !parseGithub(form.url.value));
+  form.url.addEventListener('input', syncGh);
+  syncGh();
+
+  ghBtn.addEventListener('click', async () => {
+    ghBtn.disabled = true;
+    ghBtn.textContent = 'Fetching…';
+    try {
+      const g = await githubRepo(form.url.value);
+      if (!g) throw new Error('Repository not found (or GitHub rate limit reached).');
+      if (!form.title.value.trim()) form.title.value = g.name.split('/')[1];
+      if (!desc.value.trim() && g.description) desc.value = g.description;
+      if (g.topics.length) tags.value = [...new Set([...tags.value, ...g.topics])];
+      form.querySelector('input[value="repo"]').checked = true;
+      len.textContent = desc.value.length;
+      toast('Filled from GitHub');
+    } catch (e) {
+      toast(errMsg(e), 'error');
+    } finally {
+      ghBtn.disabled = false;
+      ghBtn.textContent = 'Fill from GitHub';
+    }
+  });
+
+  desc.addEventListener('input', () => (len.textContent = desc.value.length));
+  len.textContent = desc.value.length;
+  el.querySelector('.mini-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tab]');
+    if (!b) return;
+    const pv = b.dataset.tab === 'preview';
+    el.querySelectorAll('.mini-tabs button').forEach((x) => x.classList.toggle('is-on', x === b));
+    desc.hidden = pv;
+    preview.hidden = !pv;
+    if (pv) preview.innerHTML = markdown(desc.value) || '<p class="muted">Nothing to preview.</p>';
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errBox.hidden = true;
+    const data = {
+      category: form.category.value,
+      url: form.url.value.trim(),
+      title: form.title.value.trim(),
+      description: desc.value,
+      tags: tags.value,
+    };
+    const problems = [];
+    if (!/^https?:\/\/\S+\.\S+/i.test(data.url)) problems.push('Enter a full link starting with http:// or https://');
+    if (data.title.length < 3) problems.push('The title needs at least 3 characters.');
+    if (problems.length) {
+      errBox.textContent = problems.join(' ');
+      errBox.hidden = false;
+      return;
+    }
+    const btn = form.querySelector('[type="submit"]');
+    btn.disabled = true;
+    try {
+      const saved = await saveEntry(data, editing ? entry.id : null);
+      toast(editing ? 'Entry updated' : 'Entry published');
+      go(`/e/${saved.id}`);
+    } catch (err) {
+      errBox.textContent = errMsg(err);
+      errBox.hidden = false;
+      btn.disabled = false;
+    }
+  });
+}
