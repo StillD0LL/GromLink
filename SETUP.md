@@ -10,19 +10,57 @@ A free project **pauses after about 7 days with no visits**. If that happens, op
 2. When it is ready, open **SQL Editor → New query**, paste the whole of [`supabase/schema.sql`](supabase/schema.sql) and click **Run**. It creates the tables, security rules and the `avatars` storage bucket. It is safe to run again after updates.
 
 ## 2. Turn on sign-in
-**Authentication → Sign In / Providers**
-- **Email** is on by default. It sends a one-click sign-in link (no passwords). The built-in mail sender is limited to a few emails per hour; for more, add your own SMTP under **Authentication → Emails → SMTP Settings** (e.g. Resend or Brevo free plans).
-- **Google** (for Gmail users):
-  1. In https://console.cloud.google.com create a project, then **APIs & Services → OAuth consent screen** (External, add your email as a test user or publish it).
-  2. **Credentials → Create credentials → OAuth client ID → Web application**.
-  3. Under **Authorized redirect URIs** add the callback URL that Supabase shows on its Google provider page (looks like `https://YOUR-REF.supabase.co/auth/v1/callback`).
-  4. Copy the Client ID and Client secret into Supabase's Google provider and enable it.
+The site offers two ways to sign in: **Continue with Google** and **Email me a sign-in link**. Neither uses passwords. Do the three parts below in order. Menu names can shift slightly as Supabase and Google update their dashboards; if a name doesn't match exactly, look for the closest one.
 
-**Authentication → URL Configuration**
-- **Site URL**: `https://stilld0ll.github.io/GromLink/`
-- **Redirect URLs**: add both
-  - `https://stilld0ll.github.io/GromLink/`
-  - `http://localhost:5173/`
+### 2a. Email sign-in links (already on)
+1. In your Supabase project, click **Authentication** in the left sidebar (the person icon), then **Sign In / Providers**.
+2. Check that **Email** is enabled. It is on by default, so usually there's nothing to change.
+3. Optional, but recommended before you share the site: Supabase's built-in email sender only sends a few emails per hour across all users, and is meant for testing. To lift that limit:
+   1. Create a free account with an email service such as **Resend** (resend.com) or **Brevo** (brevo.com) and follow its steps to get SMTP details (host, port, username, password).
+   2. In Supabase go to **Authentication → Emails → SMTP Settings**, turn on **Enable custom SMTP**, paste those details, set the sender email and name (for example "Abyss Archive"), and save.
+4. Optional: under **Authentication → Emails → Templates → Magic Link** you can change the wording of the sign-in email.
+
+### 2b. Sign in with Google
+This needs a free Google Cloud project, which gives you a **Client ID** and **Client secret** that you paste into Supabase. No card is needed.
+
+**First, copy the callback URL from Supabase**
+1. In Supabase go to **Authentication → Sign In / Providers → Google** and open it.
+2. Find the **Callback URL (for OAuth)**. It looks like `https://YOUR-REF.supabase.co/auth/v1/callback`. Copy it and keep this tab open.
+
+**Then, set up Google Cloud** (in a new tab)
+1. Go to https://console.cloud.google.com and sign in with your Google account.
+2. Create a project: click the project picker at the top of the page → **New project** → name it (for example "GromLink") → **Create**. Make sure the new project is selected in the picker afterwards.
+3. Set up the consent screen (the page people see when they pick their Google account). Open the menu (☰) → **APIs & Services → OAuth consent screen**. On newer consoles this is called **Google Auth Platform**; click **Get started** if asked.
+   - **App name**: Abyss Archive. **User support email**: your email.
+   - **Audience / User type**: **External** (so anyone with a Google account can sign in).
+   - **Developer contact email**: your email. Agree to the policy and click **Create** / **Save**.
+   - Scopes: you don't need to add any. Supabase only asks for the basics (email, name and profile picture).
+4. Publish the app so anyone can sign in: go to **Audience** (or the consent screen's **Publishing status**) and click **Publish app**. While it says **Testing**, only the email addresses you add under **Test users** can sign in. A basic sign-in app like this doesn't need Google's verification review.
+5. Create the credentials: go to **Clients** (or **APIs & Services → Credentials → Create credentials → OAuth client ID**).
+   - **Application type**: **Web application**. **Name**: anything, e.g. "Supabase".
+   - **Authorized JavaScript origins**: add `https://stilld0ll.github.io` and `http://localhost:5173`.
+   - **Authorized redirect URIs**: click **Add URI** and paste the Supabase callback URL you copied above. This must match exactly.
+   - Click **Create**. A box shows your **Client ID** and **Client secret**. Copy both, or download the JSON. You can always see them again under **Clients**.
+
+**Finally, back in Supabase**
+1. On the **Google** provider page, turn on **Enable Sign in with Google**.
+2. Paste the **Client ID** into **Client IDs** and the **Client secret** into **Client Secret (for OAuth)**.
+3. Click **Save**.
+
+### 2c. Tell Supabase where your site lives
+After someone signs in, Supabase sends them back to your site. It only sends them to addresses on this list, so both your live site and your local test copy need to be on it.
+1. Go to **Authentication → URL Configuration**.
+2. **Site URL**: `https://stilld0ll.github.io/GromLink/` (the default page to return to). Click **Save**.
+3. Under **Redirect URLs**, click **Add URL** and add each of these, saving after each one:
+   - `https://stilld0ll.github.io/GromLink/`
+   - `http://localhost:5173/`
+
+### Check it works
+Once part 3 below is done (keys in `.env.local`), run the site locally, click **Sign in**, and try both buttons. Common problems:
+- **"redirect_uri_mismatch" from Google**: the redirect URI in Google Cloud doesn't exactly match Supabase's callback URL. Copy it again and paste it with no spaces or extra slash.
+- **"Access blocked" / "app has not completed verification"**: the Google app is still in **Testing**. Publish it (step 4) or add your email as a test user.
+- **You land on the wrong page, or are signed out after clicking the email link**: the address isn't in the **Redirect URLs** list, or you opened the link in a different browser from the one you requested it in.
+- **No email arrives**: check spam, and remember the built-in sender's hourly limit (see 2a).
 
 ## 3. Local development
 1. Copy `.env.example` to `.env.local`.

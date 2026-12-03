@@ -4,8 +4,6 @@ import { $, A, esc } from './lib/dom.js';
 import { configured } from './lib/supabase.js';
 import { auth, initAuth, onAuthChange, signOut, takeAfterLogin } from './lib/auth.js';
 import { route, startRouter } from './lib/router.js';
-import { createBgm } from './lib/audio.js';
-import { initModal } from './lib/modal.js';
 import { avatar } from './components/avatar.js';
 import { homePage } from './pages/home.js';
 import { browsePage } from './pages/browse.js';
@@ -14,10 +12,6 @@ import { submitPage } from './pages/submit.js';
 import { profilePage } from './pages/profile.js';
 import { settingsPage } from './pages/settings.js';
 import { loginPage } from './pages/login.js';
-
-const MUSIC = ['theme0-5bdc16d3.mp3', 'theme1-f0af692d.mp3', 'theme3-22a27a7c.mp3', 'theme5-c33ecb9e.mp3'].map(
-  (f) => A(`resource_assets/${f}`),
-);
 
 const NAV = [
   { path: '/', label: 'Home', sub: 'Home' },
@@ -49,7 +43,7 @@ async function preload(urls) {
 }
 
 // ---------- nav ----------
-function buildNav(bgm) {
+function buildNav() {
   const nav = $('#nav');
   nav.innerHTML = `
     <div class="nav__in wrap">
@@ -58,17 +52,9 @@ function buildNav(bgm) {
         ${NAV.map((n) => `<li><a href="#${n.path}" data-path="${n.path}"><span class="nav__label">${n.label}</span><span class="nav__sub">${n.sub}</span></a></li>`).join('')}
       </ul>
       <form class="nav__search" role="search"><input type="search" name="q" placeholder="Search…" aria-label="Search entries"></form>
-      <button class="nav__music" title="Music" aria-label="Toggle music"><img alt=""></button>
       <div class="nav__user"></div>
       <button class="nav__burger" aria-label="Menu"><span></span><span></span><span></span></button>
     </div>`;
-
-  const musicBtn = $('.nav__music', nav);
-  bgm.onChange((muted) => {
-    musicBtn.querySelector('img').src = A(`imgs/icon/music-${muted ? 'off' : 'on'}.png`);
-    musicBtn.classList.toggle('is-muted', muted);
-  });
-  musicBtn.addEventListener('click', () => bgm.toggle());
 
   $('.nav__search', nav).addEventListener('submit', (e) => {
     e.preventDefault();
@@ -112,7 +98,7 @@ function buildFooter() {
   $('#footer').innerHTML = `<div class="wrap footer__in">
     <img src="${A('imgs/icon/white-logo-en.png')}" alt="">
     <p>Abyss Archive is a fan-made community site. Entries are posted by users; links point to third-party sites.<br>
-    Game art and music © Pan Studio / Hero Games. Not affiliated with or endorsed by them.</p>
+    Game art © Pan Studio / Hero Games. Not affiliated with or endorsed by them.</p>
   </div>`;
 }
 
@@ -130,9 +116,7 @@ async function boot() {
   // Drop the one-time ?code=… left by the Google / magic-link redirect.
   if (/[?&](code|error)=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
 
-  const bgm = createBgm(MUSIC);
-  initModal({ bgm });
-  buildNav(bgm);
+  buildNav();
   buildFooter();
   showNotice();
   drawUser();
@@ -155,15 +139,11 @@ async function boot() {
   route('/settings', settingsPage);
   route('/login', loginPage);
 
-  let trackIdx = -1;
   await startRouter($('#app'), {
     onChange: ({ path }) => {
       const top = '/' + (path.split('/')[1] || '');
       document.querySelectorAll('.nav__links a').forEach((a) => a.classList.toggle('is-active', a.dataset.path === top));
       document.body.dataset.page = top.slice(1) || 'home';
-      // a different theme per area of the site
-      const idx = { '/': 0, '/browse': 1, '/e': 1, '/u': 2, '/settings': 2, '/submit': 3, '/login': 3 }[top] ?? 0;
-      if (idx !== trackIdx) (trackIdx = idx), bgm.playIndex(idx);
     },
   });
 

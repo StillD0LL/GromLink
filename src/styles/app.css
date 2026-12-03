@@ -38,11 +38,6 @@ body[data-page='home'] .nav:not(.is-solid) { background: linear-gradient(rgba(0,
   border: 1px solid var(--line-2); transition: width 0.3s, border-color 0.2s;
 }
 .nav__search input:focus { width: 260px; outline: none; border-color: var(--gold); }
-.nav__music { width: 24px; height: 28px; opacity: 0.85; flex: none; }
-.nav__music img { width: 100%; height: 100%; object-fit: contain; }
-.nav__music.is-muted { opacity: 0.45; }
-.nav__music:not(.is-muted) img { animation: bob 1.4s ease-in-out infinite; }
-@keyframes bob { 50% { transform: translateY(-2px); } }
 .nav__user { position: relative; flex: none; }
 .nav__me { display: block; border-radius: 50%; }
 .nav__me .avatar { box-shadow: 0 0 0 2px var(--gold); }
@@ -400,7 +395,7 @@ a.tag:hover, .tag.is-on { background: rgba(216, 182, 120, 0.22); }
   .nav__links { top: calc(var(--nav-h) + 56px); bottom: 0; flex-direction: column; align-items: center; justify-content: flex-start; gap: 18px; padding-top: 24px; margin: 0; }
   .nav.is-open .nav__links, .nav.is-open .nav__search { opacity: 1; pointer-events: auto; }
   .nav__label { font-size: 24px; }
-  .nav__music { margin-left: auto; }
+  .nav__user { margin-left: auto; }
   .home__cats { grid-template-columns: repeat(2, 1fr); margin-top: -40px; }
   .cat-tile { min-height: 120px; }
   .grid { grid-template-columns: 1fr; }

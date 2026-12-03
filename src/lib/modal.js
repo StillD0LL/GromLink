@@ -1,16 +1,13 @@
-// Generic overlay/modal. Suspends the pager and ducks music while open.
+// Generic overlay/modal.
 import { html } from './dom.js';
-
-let ctx = { pager: null, bgm: null };
-export const initModal = (c) => (ctx = c);
 
 const stack = [];
 
 /**
- * open({ content: Element|string, className, onClose, duck })
+ * open({ content: Element|string, className, onClose })
  * returns { el, close }
  */
-export function openModal({ content, className = '', onClose, duck = false } = {}) {
+export function openModal({ content, className = '', onClose } = {}) {
   const el = html(`
     <div class="modal ${className}" role="dialog" aria-modal="true">
       <div class="modal__backdrop"></div>
@@ -23,8 +20,6 @@ export function openModal({ content, className = '', onClose, duck = false } = {
 
   document.getElementById('modal-root').append(el);
   requestAnimationFrame(() => el.classList.add('is-open'));
-  ctx.pager?.suspend();
-  if (duck) ctx.bgm?.duck(true);
 
   let closed = false;
   function close() {
@@ -33,8 +28,6 @@ export function openModal({ content, className = '', onClose, duck = false } = {
     stack.splice(stack.indexOf(api), 1);
     el.classList.remove('is-open');
     el.querySelectorAll('video,audio').forEach((m) => m.pause());
-    ctx.pager?.resume();
-    if (duck) ctx.bgm?.duck(false);
     onClose?.();
     setTimeout(() => el.remove(), 450);
   }
@@ -60,5 +53,5 @@ export function openVideo(src, { poster = '' } = {}) {
       <small>Place the file at <code>public${src}</code> to enable playback.</small></div>`;
   });
   wrap.append(video);
-  return openModal({ content: wrap, className: 'modal--video', duck: true });
+  return openModal({ content: wrap, className: 'modal--video' });
 }
