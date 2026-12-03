@@ -1,0 +1,93 @@
+[
+ {
+  "index": 1,
+  "id": "fr",
+  "name": "{{t:weapon.ElpidesAbound.name}}",
+  "name_en": "Polearm",
+  "type": "{{t:weapon.ElpidesAbound.type}}",
+  "img": "/imgs/weapon/pc/fr.png",
+  "img_w": "/imgs/weapon/pc/fr_w.png",
+  "num": "/imgs/weapon/pc/01.png",
+  "icon": "/imgs/weapon/pc/m_cb.png",
+  "info": "{{t:weapon.ElpidesAbound.info}}",
+  "video": "/video/pc/weapon-xjdfr.mp4"
+ },
+ {
+  "index": 2,
+  "id": "mh",
+  "name": "{{t:weapon.UndyingOneiros.name}}",
+  "name_en": "Whipsword",
+  "type": "{{t:weapon.UndyingOneiros.type}}",
+  "img": "/imgs/weapon/pc/mh.png",
+  "img_w": "/imgs/weapon/pc/mh_w.png",
+  "num": "/imgs/weapon/pc/02.png",
+  "icon": "/imgs/weapon/pc/m_br.png",
+  "info": "{{t:weapon.UndyingOneiros.info}}",
+  "video": "/video/pc/weapon-bydmh.mp4"
+ },
+ {
+  "index": 3,
+  "id": "lh",
+  "name": "{{t:weapon.PunitiveInferno.name}}",
+  "name_en": "Greatsword",
+  "type": "{{t:weapon.PunitiveInferno.type}}",
+  "img": "/imgs/weapon/pc/lh.png",
+  "img_w": "/imgs/weapon/pc/lh_w.png",
+  "num": "/imgs/weapon/pc/03.png",
+  "icon": "/imgs/weapon/pc/m_zj.png",
+  "info": "{{t:weapon.PunitiveInferno.info}}",
+  "video": "/video/pc/weapon-cjdlh.mp4"
+ },
+ {
+  "index": 4,
+  "id": "fs",
+  "name": "{{t:weapon.ShackleOfLonewolf.name}}",
+  "name_en": "Sword",
+  "type": "{{t:weapon.ShackleOfLonewolf.type}}",
+  "img": "/imgs/weapon/pc/fs.png",
+  "img_w": "/imgs/weapon/pc/fs_w.png",
+  "num": "/imgs/weapon/pc/04.png",
+  "icon": "/imgs/weapon/pc/m_dsj.png",
+  "info": "{{t:weapon.ShackleOfLonewolf.info}}",
+  "video": "/video/pc/weapon-gzdfs.mp4"
+ },
+ {
+  "index": 5,
+  "id": "fq",
+  "name": "{{t:weapon.CrimsonCutter.name}}",
+  "name_en": "Katana",
+  "type": "{{t:weapon.CrimsonCutter.type}}",
+  "img": "/imgs/weapon/pc/fq.png",
+  "img_w": "/imgs/weapon/pc/fq_w.png",
+  "num": "/imgs/weapon/pc/05.png",
+  "icon": "/imgs/weapon/pc/m_td.png",
+  "info": "{{t:weapon.CrimsonCutter.info}}",
+  "video": "/video/pc/weapon-fq.mp4"
+ },
+ {
+  "index": 6,
+  "id": "yw",
+  "name": "{{t:weapon.Siren.name}}",
+  "name_en": "Polearm",
+  "type": "{{t:weapon.Siren.type}}",
+  "img": "/imgs/weapon/pc/yw.png",
+  "img_w": "/imgs/weapon/pc/yw_w.png",
+  "num": "/imgs/weapon/pc/06.png",
+  "icon": "/imgs/weapon/pc/m_cb.png",
+  "info": "{{t:weapon.Siren.info}}",
+  "video": "/video/pc/weapon-srdyw.mp4"
+ },
+ {
+  "index": 7,
+  "id": "ly",
+  "name": "{{t:weapon.ExiledFangs.name}}",
+  "name_en": "Bow",
+  "type": "{{t:weapon.ExiledFangs.type}}",
+  "img": "/imgs/weapon/pc/ly.png",
+  "img_w": "/imgs/weapon/pc/ly_w.png",
+  "num": "/imgs/weapon/pc/07.png",
+  "icon": "/imgs/weapon/pc/m_sd.png",
+  "info": "{{t:weapon.ExiledFangs.info}}",
+  "video": "/video/pc/weapon-sxdly.mp4"
+ }
+]

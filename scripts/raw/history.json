@@ -1,0 +1,56 @@
+[
+ {
+  "index": 1,
+  "name": "{{t:worldview.Heaventree.name}}",
+  "name_en": "Heaventree",
+  "emblem_img": "{{n}}/imgs/worldview/pc/history/01.webp",
+  "info": "{{t:worldview.Heaventree.info}}",
+  "simple_info": "",
+  "mobile_info": ""
+ },
+ {
+  "index": 2,
+  "name": "{{t:worldview.Lunarian.name}}",
+  "name_en": "Luno",
+  "emblem_img": "{{n}}/imgs/worldview/pc/history/02.webp",
+  "info": "{{t:worldview.Lunarian.info}}",
+  "simple_info": "",
+  "mobile_info": ""
+ },
+ {
+  "index": 3,
+  "name": "{{t:worldview.OriginalCountry.name}}",
+  "name_en": "The First Country",
+  "emblem_img": "{{n}}/imgs/worldview/pc/history/03.webp",
+  "info": "{{t:worldview.OriginalCountry.info}}",
+  "simple_info": "",
+  "mobile_info": ""
+ },
+ {
+  "index": 4,
+  "name": "{{t:worldview.Migration.name}}",
+  "name_en": "The Great Migration",
+  "emblem_img": "{{n}}/imgs/worldview/pc/history/04.webp",
+  "info": "{{t:worldview.Migration.info}}",
+  "simple_info": "",
+  "mobile_info": ""
+ },
+ {
+  "index": 5,
+  "name": "{{t:worldview.Empire.name}}",
+  "name_en": "Establishment of the Empire",
+  "emblem_img": "{{n}}/imgs/worldview/pc/history/05.webp",
+  "info": "{{t:worldview.Empire.info}}",
+  "simple_info": "",
+  "mobile_info": ""
+ },
+ {
+  "index": 6,
+  "name": "{{t:worldview.Charon.name}}",
+  "name_en": "Charon",
+  "emblem_img": "{{n}}/imgs/worldview/pc/history/06.webp",
+  "info": "{{t:worldview.Charon.info}}",
+  "simple_info": "",
+  "mobile_info": ""
+ }
+]

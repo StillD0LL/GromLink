@@ -1,0 +1,80 @@
+[
+ {
+  "index": 1,
+  "id": "bq",
+  "name": "{{t:weapon.LilacRifle.name}}",
+  "name_en": "Shotgun",
+  "type": "{{t:weapon.LilacRifle.type}}",
+  "img": "/imgs/weapon/pc/bq.png",
+  "img_w": "/imgs/weapon/pc/bq_w.png",
+  "num": "/imgs/weapon/pc/01.png",
+  "icon": "/imgs/weapon/pc/r_xd.png",
+  "info": "{{t:weapon.LilacRifle.info}}",
+  "video": "/video/pc/weapon-bzbq.mp4"
+ },
+ {
+  "index": 2,
+  "id": "jh",
+  "name": "{{t:weapon.FlammeDeEpuration.name}}",
+  "name_en": "Assault Rifle",
+  "type": "{{t:weapon.FlammeDeEpuration.type}}",
+  "img": "/imgs/weapon/pc/jh.png",
+  "img_w": "/imgs/weapon/pc/jh_w.png",
+  "num": "/imgs/weapon/pc/02.png",
+  "icon": "/imgs/weapon/pc/r_tj.png",
+  "info": "{{t:weapon.FlammeDeEpuration.info}}",
+  "video": "/video/pc/weapon-qqjh.mp4"
+ },
+ {
+  "index": 3,
+  "id": "md",
+  "name": "{{t:weapon.BluecurrentPulse.name}}",
+  "name_en": "Dual Pistols",
+  "type": "{{t:weapon.BluecurrentPulse.type}}",
+  "img": "/imgs/weapon/pc/md.png",
+  "img_w": "/imgs/weapon/pc/md_w.png",
+  "num": "/imgs/weapon/pc/03.png",
+  "icon": "/imgs/weapon/pc/r_sq.png",
+  "info": "{{t:weapon.BluecurrentPulse.info}}",
+  "video": "/video/pc/weapon-lsmd.mp4"
+ },
+ {
+  "index": 4,
+  "id": "hg",
+  "name": "{{t:weapon.ArclightApocalypses.name}}",
+  "name_en": "Bow",
+  "type": "{{t:weapon.ArclightApocalypses.type}}",
+  "img": "/imgs/weapon/pc/hg.png",
+  "img_w": "/imgs/weapon/pc/hg_w.png",
+  "num": "/imgs/weapon/pc/04.png",
+  "icon": "/imgs/weapon/pc/r_g.png",
+  "info": "{{t:weapon.ArclightApocalypses.info}}",
+  "video": "/video/pc/weapon-hgbj.mp4"
+ },
+ {
+  "index": 5,
+  "id": "qd",
+  "name": "{{t:weapon.EntropicSingularity.name}}",
+  "name_en": "Pistol",
+  "type": "{{t:weapon.EntropicSingularity.type}}",
+  "img": "/imgs/weapon/pc/qd.png",
+  "img_w": "/imgs/weapon/pc/qd_w.png",
+  "num": "/imgs/weapon/pc/05.png",
+  "icon": "/imgs/weapon/pc/r_dq.png",
+  "info": "{{t:weapon.EntropicSingularity.info}}",
+  "video": "/video/pc/weapon-wxqd.mp4"
+ },
+ {
+  "index": 6,
+  "id": "jl",
+  "name": "{{t:weapon.GuixuRatchet.name}}",
+  "name_en": "Grenade Launcher",
+  "type": "{{t:weapon.GuixuRatchet.type}}",
+  "img": "/imgs/weapon/pc/jl.png",
+  "img_w": "/imgs/weapon/pc/jl_w.png",
+  "num": "/imgs/weapon/pc/06.png",
+  "icon": "/imgs/weapon/pc/r_lp.png",
+  "info": "{{t:weapon.GuixuRatchet.info}}",
+  "video": "/video/pc/weapon-gxjl.mp4"
+ }
+]

@@ -1,0 +1,103 @@
+[
+ {
+  "id": 0,
+  "name": "{{t:menu.protagonist}}",
+  "name_en": "protagonist",
+  "emblem_img": "{{F}}/imgs/role/pc/detail/icon00.png",
+  "members": [],
+  "index": 0
+ },
+ {
+  "id": 1,
+  "name": "{{t:influence.Noctoyager.name}}",
+  "name_en": "Noctoyager",
+  "emblem_img": "{{F}}/imgs/role/pc/detail/icon01.png",
+  "members": [
+   "blnk",
+   "atsd"
+  ],
+  "index": 1
+ },
+ {
+  "id": 2,
+  "name": "{{t:influence.Hyperborean.name}}",
+  "name_en": "Hyperborean Empire",
+  "emblem_img": "{{F}}/imgs/role/pc/detail/icon02.png",
+  "members": [
+   "flora",
+   "falsi",
+   "xbe",
+   "le",
+   "ls",
+   "dfn",
+   "ld",
+   "hef"
+  ],
+  "index": 2
+ },
+ {
+  "id": 3,
+  "name": "{{t:influence.Elysian.name}}",
+  "name_en": "The Elysian Church",
+  "emblem_img": "{{F}}/imgs/role/pc/detail/icon03.png",
+  "members": [
+   "slyzz",
+   "lzbe"
+  ],
+  "index": 3
+ },
+ {
+  "id": 4,
+  "name": "{{t:influence.Luca.name}}",
+  "name_en": "Republic of Luca",
+  "emblem_img": "{{F}}/imgs/role/pc/detail/icon04.png",
+  "members": [
+   "lbk",
+   "tbs"
+  ],
+  "index": 4
+ },
+ {
+  "id": 5,
+  "name": "{{t:influence.Huaxu.name}}",
+  "name_en": "Huaxu",
+  "emblem_img": "{{F}}/imgs/role/pc/detail/icon05.png",
+  "members": [
+   "fs",
+   "kz",
+   "zl",
+   "ym",
+   "sy"
+  ],
+  "index": 5
+ },
+ {
+  "id": 6,
+  "name": "{{t:influence.NoAffiliation.name}}",
+  "name_en": "No Affiliation",
+  "emblem_img": "{{F}}/imgs/role/pc/detail/icon06.png",
+  "members": [
+   "sq",
+   "rhythm",
+   "ada",
+   "hilda",
+   "fn",
+   "hj",
+   "kml",
+   "nfefr",
+   "mej",
+   "yeyalf"
+  ],
+  "index": 6
+ },
+ {
+  "id": 7,
+  "name": "{{t:influence.Forsakens.name}}",
+  "name_en": "The Forsakens",
+  "emblem_img": "{{F}}/imgs/role/pc/detail/icon7.png",
+  "members": [
+   "kajia"
+  ],
+  "index": 7
+ }
+]

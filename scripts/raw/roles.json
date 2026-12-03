@@ -1,0 +1,1052 @@
+[
+ {
+  "index": 1,
+  "id": "blnk",
+  "name": "{{t:role.Berenica.name}}",
+  "cv": {
+   "cn": {
+    "name": "賀文瀟",
+    "audios": [
+     "role/Berenica/voice_ch_char_Heitao_vo_topic_02_1.mp3"
+    ]
+   },
+   "en": {
+    "name": "Alexandra Guelff",
+    "audios": [
+     "role/Berenica/voice_en_char_Heitao_vo_topic_02_1.mp3"
+    ]
+   },
+   "jp": {
+    "name": "石川由依",
+    "audios": [
+     "role/Berenica/voice_jp_char_Heitao_vo_topic_02_1.mp3"
+    ]
+   },
+   "kr": {
+    "name": "김하영",
+    "audios": [
+     "role/Berenica/voice_kr_char_Heitao_vo_topic_02_1.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Berenica.talk}}",
+  "talk_en": "{{t:role.Berenica.talk_en}}",
+  "desc": "{{t:role.Berenica.desc}}",
+  "influence_id": 1
+ },
+ {
+  "index": 2,
+  "id": "atsd",
+  "name": "{{t:role.Outsider.name}}",
+  "cv": {
+   "cn": {
+    "name": "李春胤",
+    "audios": [
+     "role/Outsider/voice_ch_char_Aote_vo_welcome.mp3"
+    ]
+   },
+   "en": {
+    "name": "Jamie Hoskin",
+    "audios": [
+     "role/Outsider/voice_en_char_Aote_vo_welcome.mp3"
+    ]
+   },
+   "jp": {
+    "name": "古川慎",
+    "audios": [
+     "role/Outsider/voice_jp_char_Aote_vo_welcome.mp3"
+    ]
+   },
+   "kr": {
+    "name": "표영재",
+    "audios": [
+     "role/Outsider/voice_kr_char_Aote_vo_welcome.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Outsider.talk}}",
+  "talk_en": "{{t:role.Outsider.talk_en}}",
+  "desc": "{{t:role.Outsider.desc}}",
+  "influence_id": 1
+ },
+ {
+  "index": 3,
+  "id": "xbe",
+  "name": "{{t:role.Sibylle.name}}",
+  "cv": {
+   "cn": {
+    "name": "葉知秋",
+    "audios": [
+     "role/Sibylle/voice_ch_char_Xibi_vo_gain.mp3"
+    ]
+   },
+   "en": {
+    "name": "Devora Wilde",
+    "audios": [
+     "role/Sibylle/voice_en_char_Xibi_vo_gain.mp3"
+    ]
+   },
+   "jp": {
+    "name": "田中理恵",
+    "audios": [
+     "role/Sibylle/voice_jp_char_Xibi_vo_gain.mp3"
+    ]
+   },
+   "kr": {
+    "name": "이새아",
+    "audios": [
+     "role/Sibylle/voice_kr_char_Xibi_vo_gain.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Sibylle.talk}}",
+  "talk_en": "{{t:role.Sibylle.talk_en}}",
+  "desc": "{{t:role.Sibylle.desc}}",
+  "influence_id": 2
+ },
+ {
+  "index": 4,
+  "id": "le",
+  "name": "{{t:role.Lynn.name}}",
+  "cv": {
+   "cn": {
+    "name": "常蓉珊",
+    "audios": [
+     "role/Lynn/voice_ch_char_Linen_vo_topic_02_1.mp3"
+    ]
+   },
+   "en": {
+    "name": "Jess Nesling",
+    "audios": [
+     "role/Lynn/voice_en_char_Linen_vo_topic_02_1.mp3"
+    ]
+   },
+   "jp": {
+    "name": "佐藤利奈",
+    "audios": [
+     "role/Lynn/voice_jp_char_Linen_vo_topic_02_1.mp3"
+    ]
+   },
+   "kr": {
+    "name": "소연",
+    "audios": [
+     "role/Lynn/voice_kr_char_Linen_vo_topic_02_1.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Lynn.talk}}",
+  "talk_en": "{{t:role.Lynn.talk_en}}",
+  "desc": "{{t:role.Lynn.desc}}",
+  "influence_id": 2
+ },
+ {
+  "index": 5,
+  "id": "ls",
+  "name": "{{t:role.Rhythm.name}}",
+  "cv": {
+   "cn": {
+    "name": "橙璃",
+    "audios": [
+     "role/Rhythm/voice_ch_char_Lise_vo_welcome.mp3"
+    ]
+   },
+   "en": {
+    "name": "Sophie Colquhoun",
+    "audios": [
+     "role/Rhythm/voice_en_char_Lise_vo_welcome.mp3"
+    ]
+   },
+   "jp": {
+    "name": "瀬戸麻沙美",
+    "audios": [
+     "role/Rhythm/voice_jp_char_Lise_vo_welcome.mp3"
+    ]
+   },
+   "kr": {
+    "name": "김예림",
+    "audios": [
+     "role/Rhythm/voice_kr_char_Lise_vo_welcome.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Rhythm.talk}}",
+  "talk_en": "{{t:role.Rhythm.talk_en}}",
+  "desc": "{{t:role.Rhythm.desc}}",
+  "influence_id": 2
+ },
+ {
+  "index": 6,
+  "id": "dfn",
+  "name": "{{t:role.Daphne.name}}",
+  "cv": {
+   "cn": {
+    "name": "龜娘",
+    "audios": [
+     "role/Daphne/voice_ch_char_Dafu_vo_welcome.mp3"
+    ]
+   },
+   "en": {
+    "name": "Fern Deacon",
+    "audios": [
+     "role/Daphne/voice_en_char_Dafu_vo_welcome.mp3"
+    ]
+   },
+   "jp": {
+    "name": "石見舞菜香",
+    "audios": [
+     "role/Daphne/voice_jp_char_Dafu_vo_welcome.mp3"
+    ]
+   },
+   "kr": {
+    "name": "이현진",
+    "audios": [
+     "role/Daphne/voice_kr_char_Dafu_vo_welcome.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Daphne.talk}}",
+  "talk_en": "{{t:role.Daphne.talk_en}}",
+  "desc": "{{t:role.Daphne.desc}}",
+  "influence_id": 2
+ },
+ {
+  "index": 7,
+  "id": "ld",
+  "name": "{{t:role.Randy.name}}",
+  "cv": {
+   "cn": {
+    "name": "楊昕燃",
+    "audios": [
+     "role/Randy/voice_ch_char_Landi_vo_topic_02_1.mp3"
+    ]
+   },
+   "en": {
+    "name": "James MacNaughton",
+    "audios": [
+     "role/Randy/voice_en_char_Landi_vo_topic_02_1.mp3"
+    ]
+   },
+   "jp": {
+    "name": "小野賢章",
+    "audios": [
+     "role/Randy/voice_jp_char_Landi_vo_topic_02_1.mp3"
+    ]
+   },
+   "kr": {
+    "name": "남도형",
+    "audios": [
+     "role/Randy/voice_kr_char_Landi_vo_topic_02_1.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Randy.talk}}",
+  "talk_en": "{{t:role.Randy.talk_en}}",
+  "desc": "{{t:role.Randy.desc}}",
+  "influence_id": 2
+ },
+ {
+  "index": 8,
+  "id": "hef",
+  "name": "{{t:role.Hellfire.name}}",
+  "cv": {
+   "cn": {
+    "name": "云鹤追",
+    "audios": [
+     "role/Hellfire/voice_ch_char_Haier_vo_topic_03_2.mp3"
+    ]
+   },
+   "en": {
+    "name": "Gabrielle Nellis-Pain",
+    "audios": [
+     "role/Hellfire/voice_en_char_Haier_vo_topic_03_2.mp3"
+    ]
+   },
+   "jp": {
+    "name": "小清水亜美",
+    "audios": [
+     "role/Hellfire/voice_jp_char_Haier_vo_topic_03_2.mp3"
+    ]
+   },
+   "kr": {
+    "name": "김보나",
+    "audios": [
+     "role/Hellfire/voice_kr_char_Haier_vo_topic_03_2.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Hellfire.talk}}",
+  "talk_en": "{{t:role.Hellfire.talk_en}}",
+  "desc": "{{t:role.Hellfire.desc}}",
+  "influence_id": 2
+ },
+ {
+  "index": 9,
+  "id": "slyzz",
+  "name": "{{t:role.Filbert.name}}",
+  "cv": {
+   "cn": {
+    "name": "蔡海婷",
+    "audios": [
+     "role/TruffleAndFilbert/voice_ch_char_Songlu_vo_companio_03.mp3"
+    ]
+   },
+   "en": {
+    "name": "Lizzie Waterworth-Santo",
+    "audios": [
+     "role/TruffleAndFilbert/voice_en_char_Songlu_vo_companio_03.mp3"
+    ]
+   },
+   "jp": {
+    "name": "豊崎愛生",
+    "audios": [
+     "role/TruffleAndFilbert/voice_jp_char_Songlu_vo_companio_03.mp3"
+    ]
+   },
+   "kr": {
+    "name": "강새봄",
+    "audios": [
+     "role/TruffleAndFilbert/voice_kr_char_Songlu_vo_companio_03.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Filbert.talk}}",
+  "talk_en": "{{t:role.Filbert.talk_en}}",
+  "desc": "{{t:role.Filbert.desc}}",
+  "influence_id": 3
+ },
+ {
+  "index": 10,
+  "id": "lzbe",
+  "name": "{{t:role.Lisbell.name}}",
+  "cv": {
+   "cn": {
+    "name": "蔡書瑾",
+    "audios": [
+     "role/Lisbell/voice_ch_char_Baonu_vo_topic_01_2.mp3"
+    ]
+   },
+   "en": {
+    "name": "Penelope Rawlins",
+    "audios": [
+     "role/Lisbell/voice_en_char_Baonu_vo_topic_01_2.mp3"
+    ]
+   },
+   "jp": {
+    "name": "阿澄佳奈",
+    "audios": [
+     "role/Lisbell/voice_jp_char_Baonu_vo_topic_01_2.mp3"
+    ]
+   },
+   "kr": {
+    "name": "김수영",
+    "audios": [
+     "role/Lisbell/voice_kr_char_Baonu_vo_topic_01_2.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Lisbell.talk}}",
+  "talk_en": "{{t:role.Lisbell.talk_en}}",
+  "desc": "{{t:role.Lisbell.desc}}",
+  "influence_id": 3
+ },
+ {
+  "index": 11,
+  "id": "lbk",
+  "name": "{{t:role.Rebecca.name}}",
+  "cv": {
+   "cn": {
+    "name": "朔小兔",
+    "audios": [
+     "role/Rebecca/voice_ch_char_Shuimu_vo_topic_02_2.mp3"
+    ]
+   },
+   "en": {
+    "name": "Montserrat Lombard",
+    "audios": [
+     "role/Rebecca/voice_en_char_Shuimu_vo_topic_02_2.mp3"
+    ]
+   },
+   "jp": {
+    "name": "悠木碧",
+    "audios": [
+     "role/Rebecca/voice_jp_char_Shuimu_vo_topic_02_2.mp3"
+    ]
+   },
+   "kr": {
+    "name": "조경이",
+    "audios": [
+     "role/Rebecca/voice_kr_char_Shuimu_vo_topic_02_2.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Rebecca.talk}}",
+  "talk_en": "{{t:role.Rebecca.talk_en}}",
+  "desc": "{{t:role.Rebecca.desc}}",
+  "influence_id": 4
+ },
+ {
+  "index": 12,
+  "id": "tbs",
+  "name": "{{t:role.Tabethe.name}}",
+  "cv": {
+   "cn": {
+    "name": "虛元",
+    "audios": [
+     "role/Tabethe/voice_ch_char_Zhangyu_vo_gain.mp3"
+    ]
+   },
+   "en": {
+    "name": "Harriet Carmichael",
+    "audios": [
+     "role/Tabethe/voice_en_char_Zhangyu_vo_gain.mp3"
+    ]
+   },
+   "jp": {
+    "name": "新井里美",
+    "audios": [
+     "role/Tabethe/voice_jp_char_Zhangyu_vo_gain.mp3"
+    ]
+   },
+   "kr": {
+    "name": "성예원",
+    "audios": [
+     "role/Tabethe/voice_kr_char_Zhangyu_vo_gain.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Tabethe.talk}}",
+  "talk_en": "{{t:role.Tabethe.talk_en}}",
+  "desc": "{{t:role.Tabethe.desc}}",
+  "influence_id": 4
+ },
+ {
+  "index": 13,
+  "id": "zl",
+  "name": "{{t:role.Zhiliu.name}}",
+  "cv": {
+   "cn": {
+    "name": "钟可",
+    "audios": [
+     "role/Zhiliu/voice_ch_char_Zhiliu_vo_gain.mp3"
+    ]
+   },
+   "en": {
+    "name": "Quanna Luo Masterson",
+    "audios": [
+     "role/Zhiliu/voice_en_char_Zhiliu_vo_gain.mp3"
+    ]
+   },
+   "jp": {
+    "name": "沢城みゆき",
+    "audios": [
+     "role/Zhiliu/voice_jp_char_Zhiliu_vo_gain.mp3"
+    ]
+   },
+   "kr": {
+    "name": "강시현",
+    "audios": [
+     "role/Zhiliu/voice_kr_char_Zhiliu_vo_gain.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Zhiliu.talk}}",
+  "talk_en": "{{t:role.Zhiliu.talk_en}}",
+  "desc": "{{t:role.Zhiliu.desc}}",
+  "influence_id": 5
+ },
+ {
+  "index": 14,
+  "id": "fs",
+  "name": "{{t:role.Fushu.name}}",
+  "cv": {
+   "cn": {
+    "name": "柳知蕭",
+    "audios": [
+     "role/Fushu/voice_ch_char_Baiheng_vo_gain_2.mp3"
+    ]
+   },
+   "en": {
+    "name": "Crystal Yu",
+    "audios": [
+     "role/Fushu/voice_en_char_Baiheng_vo_gain_2.mp3"
+    ]
+   },
+   "jp": {
+    "name": "南條愛乃",
+    "audios": [
+     "role/Fushu/voice_jp_char_Baiheng_vo_gain_2.mp3"
+    ]
+   },
+   "kr": {
+    "name": "이다은",
+    "audios": [
+     "role/Fushu/voice_kr_char_Baiheng_vo_gain_2.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Fushu.talk}}",
+  "talk_en": "{{t:role.Fushu.talk_en}}",
+  "desc": "{{t:role.Fushu.desc}}",
+  "influence_id": 5
+ },
+ {
+  "index": 15,
+  "id": "sq",
+  "name": "{{t:role.Psyche.name}}",
+  "cv": {
+   "cn": {
+    "name": "張琦",
+    "audios": [
+     "role/Psyche/voice_ch_char_Saiqi_vo_topic_03_1.mp3"
+    ]
+   },
+   "en": {
+    "name": "Eleanor Bennett",
+    "audios": [
+     "role/Psyche/voice_en_char_Saiqi_vo_topic_03_1.mp3"
+    ]
+   },
+   "jp": {
+    "name": "佐藤聡美",
+    "audios": [
+     "role/Psyche/voice_jp_char_Saiqi_vo_topic_03_1.mp3"
+    ]
+   },
+   "kr": {
+    "name": "유영",
+    "audios": [
+     "role/Psyche/voice_kr_char_Saiqi_vo_topic_03_1.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Psyche.talk}}",
+  "talk_en": "{{t:role.Psyche.talk_en}}",
+  "desc": "{{t:role.Psyche.desc}}",
+  "influence_id": 6
+ },
+ {
+  "index": 16,
+  "id": "fn",
+  "name": "{{t:role.Fina.name}}",
+  "cv": {
+   "cn": {
+    "name": "趙爽",
+    "audios": [
+     "role/Fina/voice_ch_char_Feina_vo_idle.mp3"
+    ]
+   },
+   "en": {
+    "name": "Shannon Tarbet",
+    "audios": [
+     "role/Fina/voice_en_char_Feina_vo_idle.mp3"
+    ]
+   },
+   "jp": {
+    "name": "長縄まりあ",
+    "audios": [
+     "role/Fina/voice_jp_char_Feina_vo_idle.mp3"
+    ]
+   },
+   "kr": {
+    "name": "강은애",
+    "audios": [
+     "role/Fina/voice_kr_char_Feina_vo_idle.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Fina.talk}}",
+  "talk_en": "{{t:role.Fina.talk_en}}",
+  "desc": "{{t:role.Fina.desc}}",
+  "influence_id": 6
+ },
+ {
+  "index": 17,
+  "id": "hj",
+  "name": "{{t:role.Phantasio.name}}",
+  "cv": {
+   "cn": {
+    "name": "呂思衡",
+    "audios": [
+     "role/Phantasio/voice_ch_char_Tuosi_vo_gain.mp3"
+    ]
+   },
+   "en": {
+    "name": "Jack Ayres",
+    "audios": [
+     "role/Phantasio/voice_en_char_Tuosi_vo_gain.mp3"
+    ]
+   },
+   "jp": {
+    "name": "KENN",
+    "audios": [
+     "role/Phantasio/voice_jp_char_Tuosi_vo_gain.mp3"
+    ]
+   },
+   "kr": {
+    "name": "장서화",
+    "audios": [
+     "role/Phantasio/voice_kr_char_Tuosi_vo_gain.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Phantasio.talk}}",
+  "talk_en": "{{t:role.Phantasio.talk_en}}",
+  "desc": "{{t:role.Phantasio.desc}}",
+  "influence_id": 6
+ },
+ {
+  "index": 18,
+  "id": "nfefr",
+  "name": "{{t:role.Nifle.name}}",
+  "cv": {
+   "cn": {
+    "name": "姜賀",
+    "audios": [
+     "role/LadyNifle/voice_ch_char_Nifu_vo_topic_01_5.mp3"
+    ]
+   },
+   "en": {
+    "name": "Allegra Marland",
+    "audios": [
+     "role/LadyNifle/voice_en_char_Nifu_vo_topic_01_5.mp3"
+    ]
+   },
+   "jp": {
+    "name": "井上喜久子",
+    "audios": [
+     "role/LadyNifle/voice_jp_char_Nifu_vo_topic_01_5.mp3"
+    ]
+   },
+   "kr": {
+    "name": "이달래",
+    "audios": [
+     "role/LadyNifle/voice_kr_char_Nifu_vo_topic_01_5.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Nifle.talk}}",
+  "talk_en": "{{t:role.Nifle.talk_en}}",
+  "desc": "{{t:role.Nifle.desc}}",
+  "influence_id": 6
+ },
+ {
+  "index": 19,
+  "id": "mej",
+  "name": "{{t:role.Margie.name}}",
+  "cv": {
+   "cn": {
+    "name": "黑特",
+    "audios": [
+     "role/Margie/voice_ch_char_Maer_vo_gain_2.mp3"
+    ]
+   },
+   "en": {
+    "name": "Carina Reeves",
+    "audios": [
+     "role/Margie/voice_en_char_Maer_vo_gain_2.mp3"
+    ]
+   },
+   "jp": {
+    "name": "黒沢ともよ",
+    "audios": [
+     "role/Margie/voice_jp_char_Maer_vo_gain_2.mp3"
+    ]
+   },
+   "kr": {
+    "name": "박이서",
+    "audios": [
+     "role/Margie/voice_kr_char_Maer_vo_gain_2.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Margie.talk}}",
+  "talk_en": "{{t:role.Margie.talk_en}}",
+  "desc": "{{t:role.Margie.desc}}",
+  "influence_id": 6
+ },
+ {
+  "index": 20,
+  "id": "yeyalf",
+  "name": "{{t:role.Yale.name}}",
+  "cv": {
+   "cn": {
+    "name": "弭洋",
+    "audios": [
+     "role/YaleAndOliver/voice_ch_char_Yeer_vo_idle.mp3"
+    ]
+   },
+   "en": {
+    "name": "Claire Morgan",
+    "audios": [
+     "role/YaleAndOliver/voice_en_char_Yeer_vo_idle.mp3"
+    ]
+   },
+   "jp": {
+    "name": "田村睦心",
+    "audios": [
+     "role/YaleAndOliver/voice_jp_char_Yeer_vo_idle.mp3"
+    ]
+   },
+   "kr": {
+    "name": "이은조",
+    "audios": [
+     "role/YaleAndOliver/voice_kr_char_Yeer_vo_idle.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Yale.talk}}",
+  "talk_en": "{{t:role.Yale.talk_en}}",
+  "desc": "{{t:role.Yale.desc}}",
+  "influence_id": 6
+ },
+ {
+  "index": 21,
+  "id": "kz",
+  "name": "{{t:role.Kezhou.name}}",
+  "cv": {
+   "cn": {
+    "name": "李嘉祥",
+    "audios": [
+     "role/Kezhou/voice_ch_char_Kezhou_vo_welcome.mp3"
+    ]
+   },
+   "en": {
+    "name": "Robin Liew Harper",
+    "audios": [
+     "role/Kezhou/voice_en_char_Kezhou_vo_welcome.mp3"
+    ]
+   },
+   "jp": {
+    "name": "高橋広樹",
+    "audios": [
+     "role/Kezhou/voice_jp_char_Kezhou_vo_welcome.mp3"
+    ]
+   },
+   "kr": {
+    "name": "박요한",
+    "audios": [
+     "role/Kezhou/voice_kr_char_Kezhou_vo_welcome.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Kezhou.talk}}",
+  "talk_en": "{{t:role.Kezhou.talk_en}}",
+  "desc": "{{t:role.Kezhou.desc}}",
+  "influence_id": 5
+ },
+ {
+  "index": 22,
+  "id": "ym",
+  "name": "{{t:role.Yuming.name}}",
+  "cv": {
+   "cn": {
+    "name": "盧力峰DK",
+    "audios": [
+     "role/Yuming/voice_ch_char_Yuming_vo_idle.mp3"
+    ]
+   },
+   "en": {
+    "name": "Dominic Thorburn",
+    "audios": [
+     "role/Yuming/voice_en_char_yuming_vo_idle.mp3"
+    ]
+   },
+   "jp": {
+    "name": "細谷佳正",
+    "audios": [
+     "role/Yuming/voice_jp_char_Yuming_vo_idle.mp3"
+    ]
+   },
+   "kr": {
+    "name": "김민주",
+    "audios": [
+     "role/Yuming/voice_kr_char_Yuming_vo_idle.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Yuming.talk}}",
+  "talk_en": "{{t:role.Yuming.talk_en}}",
+  "desc": "{{t:role.Yuming.desc}}",
+  "influence_id": 5
+ },
+ {
+  "index": 23,
+  "id": "sy",
+  "name": "{{t:role.Suyi.name}}",
+  "cv": {
+   "cn": {
+    "name": "江月",
+    "audios": [
+     "role/Suyi/voice_ch_char_Suyi_vo_appear.mp3"
+    ]
+   },
+   "en": {
+    "name": "Elizabeth Chu",
+    "audios": [
+     "role/Suyi/voice_en_char_Suyi_vo_appear.mp3"
+    ]
+   },
+   "jp": {
+    "name": "竹達彩奈",
+    "audios": [
+     "role/Suyi/voice_jp_char_Suyi_vo_appear.mp3"
+    ]
+   },
+   "kr": {
+    "name": "정유정",
+    "audios": [
+     "role/Suyi/voice_kr_char_Suyi_vo_appear.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Suyi.talk}}",
+  "talk_en": "{{t:role.Suyi.talk_en}}",
+  "desc": "{{t:role.Suyi.desc}}",
+  "influence_id": 5
+ },
+ {
+  "index": 24,
+  "id": "kml",
+  "name": "{{t:role.Camilla.name}}",
+  "cv": {
+   "cn": {
+    "name": "蘇染",
+    "audios": [
+     "role/Camilla/voice_ch_char_Kami_vo_welcome.mp3"
+    ]
+   },
+   "en": {
+    "name": "Violet Patton-Ryder",
+    "audios": [
+     "role/Camilla/voice_en_char_Kami_vo_welcome.mp3"
+    ]
+   },
+   "jp": {
+    "name": "沢城みゆき",
+    "audios": [
+     "role/Camilla/voice_jp_char_Kami_vo_welcome.mp3"
+    ]
+   },
+   "kr": {
+    "name": "김예림",
+    "audios": [
+     "role/Camilla/voice_kr_char_Kami_vo_welcome.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Camilla.talk}}",
+  "talk_en": "{{t:role.Camilla.talk_en}}",
+  "desc": "{{t:role.Camilla.desc}}",
+  "influence_id": 6
+ },
+ {
+  "index": 25,
+  "id": "flora",
+  "name": "{{t:role.Flora.name}}",
+  "cv": {
+   "cn": {
+    "name": "刘雯",
+    "audios": [
+     "role/Flora/voice_ch_char_Flora_vo_idle.mp3"
+    ]
+   },
+   "en": {
+    "name": "Rachel Hurd-Wood",
+    "audios": [
+     "role/Flora/voice_en_char_Flora_vo_idle.mp3"
+    ]
+   },
+   "jp": {
+    "name": "原由実",
+    "audios": [
+     "role/Flora/voice_jp_char_Flora_vo_idle.mp3"
+    ]
+   },
+   "kr": {
+    "name": "김가령",
+    "audios": [
+     "role/Flora/voice_kr_char_Flora_vo_idle.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Flora.talk}}",
+  "talk_en": "{{t:role.Flora.talk_en}}",
+  "desc": "{{t:role.Flora.desc}}",
+  "influence_id": 2
+ },
+ {
+  "index": 30,
+  "id": "kajia",
+  "name": "{{t:role.Kajia.name}}",
+  "cv": {
+   "cn": {
+    "name": "闫夜桥",
+    "audios": [
+     "role/kajia/voice_ch_char_Kajia_vo_welcome.mp3"
+    ]
+   },
+   "en": {
+    "name": "Holly Earl",
+    "audios": [
+     "role/kajia/voice_en_char_Kajia_vo_welcome.mp3"
+    ]
+   },
+   "jp": {
+    "name": "长谷川育美",
+    "audios": [
+     "role/kajia/voice_jp_char_Kajia_vo_welcome.mp3"
+    ]
+   },
+   "kr": {
+    "name": "민아",
+    "audios": [
+     "role/kajia/voice_kr_char_Kajia_vo_welcome.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Kajia.talk}}",
+  "talk_en": "{{t:role.Kajia.talk_en}}",
+  "desc": "{{t:role.Kajia.desc}}",
+  "influence_id": 7
+ },
+ {
+  "index": 29,
+  "id": "rhythm",
+  "name": "{{t:role.RhythmFlamewrought.name}}",
+  "cv": {
+   "cn": {
+    "name": "橙璃",
+    "audios": [
+     "role/Srhythm/voice_ch_char_SpLise_vo_gain.mp3"
+    ]
+   },
+   "en": {
+    "name": "Sophie Colquhoun",
+    "audios": [
+     "role/Srhythm/voice_en_char_SpLise_vo_gain.mp3"
+    ]
+   },
+   "jp": {
+    "name": "瀬戸麻沙美",
+    "audios": [
+     "role/Srhythm/voice_jp_char_SpLise_vo_gain.mp3"
+    ]
+   },
+   "kr": {
+    "name": "김예림",
+    "audios": [
+     "role/Srhythm/voice_kr_char_SpLise_vo_gain.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.RhythmFlamewrought.talk}}",
+  "talk_en": "{{t:role.RhythmFlamewrought.talk_en}}",
+  "desc": "{{t:role.RhythmFlamewrought.desc}}",
+  "influence_id": 6
+ },
+ {
+  "index": 28,
+  "id": "falsi",
+  "name": "{{t:role.Falsi.name}}",
+  "cv": {
+   "cn": {
+    "name": "施燕燕",
+    "audios": [
+     "role/Falsi/voice_ch_char_Falu_vo_gain.mp3"
+    ]
+   },
+   "en": {
+    "name": "Rae Lim",
+    "audios": [
+     "role/Falsi/voice_en_char_Falu_vo_gain.mp3"
+    ]
+   },
+   "jp": {
+    "name": "今井麻美",
+    "audios": [
+     "role/Falsi/voice_jp_char_Falu_vo_gain.mp3"
+    ]
+   },
+   "kr": {
+    "name": "민아",
+    "audios": [
+     "role/Falsi/voice_kr_char_Falu_vo_gain.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Falsi.talk}}",
+  "talk_en": "{{t:role.Falsi.talk_en}}",
+  "desc": "{{t:role.Falsi.desc}}",
+  "influence_id": 2
+ },
+ {
+  "index": 26,
+  "id": "hilda",
+  "name": "{{t:role.Hilda.name}}",
+  "cv": {
+   "cn": {
+    "name": "蔡娜",
+    "audios": [
+     "role/Hilda/voice_ch_char_Hilda_vo_topic_02.mp3"
+    ]
+   },
+   "en": {
+    "name": "Anna Burnett",
+    "audios": [
+     "role/Hilda/voice_en_char_Hilda_vo_topic_02.mp3"
+    ]
+   },
+   "jp": {
+    "name": "戸松遥",
+    "audios": [
+     "role/Hilda/voice_jp_char_Hilda_vo_topic_02.mp3"
+    ]
+   },
+   "kr": {
+    "name": "성예원",
+    "audios": [
+     "role/Hilda/voice_kr_char_Hilda_vo_topic_02.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Hilda.talk}}",
+  "talk_en": "{{t:role.Hilda.talk_en}}",
+  "desc": "{{t:role.Hilda.desc}}",
+  "influence_id": 6
+ },
+ {
+  "index": 27,
+  "id": "ada",
+  "name": "{{t:role.Ada.name}}",
+  "cv": {
+   "cn": {
+    "name": "張小豆",
+    "audios": [
+     "role/Ada/voice_ch_char_Eve_vo_gain_02.mp3"
+    ]
+   },
+   "en": {
+    "name": "Rhiannon Moushall",
+    "audios": [
+     "role/Ada/voice_en_char_Eve_vo_gain_02.mp3"
+    ]
+   },
+   "jp": {
+    "name": "雨宮天",
+    "audios": [
+     "role/Ada/voice_jp_char_Eve_vo_gain_02.mp3"
+    ]
+   },
+   "kr": {
+    "name": "김이안",
+    "audios": [
+     "role/Ada/voice_kr_char_Eve_vo_gain_02.mp3"
+    ]
+   }
+  },
+  "talk": "{{t:role.Ada.talk}}",
+  "talk_en": "{{t:role.Ada.talk_en}}",
+  "desc": "{{t:role.Ada.desc}}",
+  "influence_id": 6
+ }
+]
