@@ -9,7 +9,17 @@ export function html(str) {
   return t.content.firstElementChild;
 }
 
-export const A = (p) => `/assets/${p}`; // asset path shortcut
+export const BASE = import.meta.env.BASE_URL; // "/" in dev, "/MyPageAbyss/" on Pages
+export const A = (p) => `${BASE}assets/${p}`; // asset path shortcut
+
+/** Prefix root-relative "/assets/..." URLs (in data and article HTML) with the base path. */
+export function withBase(v) {
+  if (BASE === '/') return v;
+  if (typeof v === 'string') return v.replace(/(^|["'(=\s])\/assets\//g, `$1${BASE}assets/`);
+  if (Array.isArray(v)) return v.map(withBase);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, withBase(x)]));
+  return v;
+}
 
 export const esc = (s = '') =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

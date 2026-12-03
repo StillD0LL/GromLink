@@ -1,8 +1,10 @@
 import './styles/base.css';
 import './styles/sections.css';
 import './styles/roles.css';
-import site from './data/site.json';
-import { $, $$, A, html } from './lib/dom.js';
+import rawSite from './data/site.json';
+import { $, $$, A, html, withBase } from './lib/dom.js';
+
+const site = withBase(rawSite);
 import { createPager } from './lib/pager.js';
 import { createBgm } from './lib/audio.js';
 import { initModal } from './lib/modal.js';
