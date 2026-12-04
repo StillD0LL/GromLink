@@ -113,8 +113,11 @@ alter table public.entries add constraint entries_category_check
   check (category in ('link', 'file', 'repo', 'doc', 'guide', 'tool', 'image', 'other'));
 alter table public.entries add constraint entries_images_check
   check (cardinality(images) <= 20 and public.all_http_urls(images));
+-- Every entry needs a link or images, except documents and guides, which can be
+-- written entirely in the description (it must then not be empty).
 alter table public.entries add constraint entries_link_or_images
-  check (url <> '' or cardinality(images) > 0);
+  check (url <> '' or cardinality(images) > 0
+         or (category in ('doc', 'guide') and char_length(btrim(description)) > 0));
 
 -- Avatars and banners are image links (or the bundled game art for banners), never uploads.
 -- "not valid" keeps any older rows as they are and checks every new change.

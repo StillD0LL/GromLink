@@ -20,7 +20,9 @@ export function entryCard(e) {
   const imgs = e.images || [];
   const host = e.url
     ? `<span class="card__host"><img src="${esc(favicon(e.url))}" alt="" loading="lazy" onerror="this.remove()">${esc(hostOf(e.url))}</span>`
-    : `<span class="card__host">${imgs.length} image${imgs.length === 1 ? '' : 's'}</span>`;
+    : imgs.length
+      ? `<span class="card__host">${imgs.length} image${imgs.length === 1 ? '' : 's'}</span>`
+      : `<span class="card__host">Written here</span>`;
   const cover = imgs.length
     ? `<div class="card__cover"><img src="${esc(webp(imgs[0], 640))}" data-src="${esc(imgs[0])}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">${
         imgs.length > 1 ? `<span class="card__count">🖼 ${imgs.length}</span>` : ''

@@ -39,7 +39,7 @@ export async function submitPage(root, { params }) {
       </fieldset>
 
       <label class="field">
-        <span class="field__label">Link <em data-url-req>*</em> <small class="muted" data-url-opt hidden>(optional when you add images)</small></span>
+        <span class="field__label">Link <em data-url-req>*</em> <small class="muted" data-url-opt hidden></small></span>
         <div class="field__row">
           <input class="input" name="url" type="url" maxlength="1000" placeholder="https://…" value="${esc(entry.url)}">
           <button type="button" class="btn btn--ghost" data-gh hidden>Fill from GitHub</button>
@@ -86,10 +86,15 @@ export async function submitPage(root, { params }) {
   el.querySelector('[data-tags]').append(tags.el);
   const pics = imagePicker(entry.images || []);
   el.querySelector('[data-images]').append(pics.el);
+  // Documents and guides can be written in the description alone; others need a link or images.
+  const TEXT_ONLY = ['doc', 'guide'];
   const syncUrlReq = () => {
     const has = pics.value.length > 0;
-    el.querySelector('[data-url-req]').hidden = has;
-    el.querySelector('[data-url-opt]').hidden = !has;
+    const textOnly = TEXT_ONLY.includes(form.category.value);
+    el.querySelector('[data-url-req]').hidden = has || textOnly;
+    const opt = el.querySelector('[data-url-opt]');
+    opt.hidden = !(has || textOnly);
+    opt.textContent = textOnly ? '(optional: you can write it all in the description)' : '(optional when you add images)';
     // a post that is only pictures: switch the type from the default "Website" to "Images"
     if (has && !form.url.value.trim() && form.category.value === 'link') form.querySelector('input[value="image"]').checked = true;
   };
@@ -102,7 +107,7 @@ export async function submitPage(root, { params }) {
     el.querySelector('[data-title-opt]').hidden = !opt;
   };
   pics.el.addEventListener('change', () => (syncUrlReq(), syncTitleReq()));
-  form.addEventListener('change', (e) => e.target.name === 'category' && syncTitleReq());
+  form.addEventListener('change', (e) => e.target.name === 'category' && (syncTitleReq(), syncUrlReq()));
   syncUrlReq();
   syncTitleReq();
 
@@ -170,7 +175,10 @@ export async function submitPage(root, { params }) {
       images: pics.value,
     };
     const problems = [];
-    if (!data.url && !data.images.length) problems.push('Add a link, at least one image, or both.');
+    if (!data.url && !data.images.length) {
+      if (!TEXT_ONLY.includes(data.category)) problems.push('Add a link, at least one image, or both.');
+      else if (!data.description.trim()) problems.push('Write the content in the description, or add a link or images.');
+    }
     else if (data.url && !/^https?:\/\/\S+\.\S+/i.test(data.url)) problems.push('Enter a full link starting with http:// or https://');
     if (data.category !== 'image' && data.title.length < 3) problems.push('The title needs at least 3 characters.');
     else if (data.title && data.title.length < 3 && data.category === 'image') problems.push('Leave the title empty or use at least 3 characters.');
