@@ -1,5 +1,5 @@
 // Landing page: game-art hero, category tiles, popular + newest entries.
-import { A, html } from '../lib/dom.js';
+import { A, html, esc } from '../lib/dom.js';
 import { CATEGORIES, listEntries, followingIds } from '../lib/api.js';
 import { configured } from '../lib/supabase.js';
 import { auth } from '../lib/auth.js';
@@ -20,6 +20,14 @@ const TILE_ART = {
   feed: 'imgs/worldview/1-3-1.webp',
   other: 'imgs/worldview/pc/bg.jpg',
 };
+// Two rows of four on the home page; the other types fold away under "More types".
+const TOP_TILES = 8;
+const catTile = (c) => `
+  <a class="cat-tile" href="${href('/browse', { cat: c.id })}" style="--art:url('${A(TILE_ART[c.id] || TILE_ART.other)}')">
+    <span class="cat-tile__ico">${c.icon}</span>
+    <span class="cat-tile__name">${c.label}</span>
+    <span class="cat-tile__hint">${c.hint}</span>
+  </a>`;
 
 export async function homePage(root) {
   const el = html(`<div class="home">
@@ -37,13 +45,12 @@ export async function homePage(root) {
     </section>
 
     <section class="wrap home__cats">
-      ${CATEGORIES.map((c) => `
-        <a class="cat-tile" href="${href('/browse', { cat: c.id })}" style="--art:url('${A(TILE_ART[c.id])}')">
-          <span class="cat-tile__ico">${c.icon}</span>
-          <span class="cat-tile__name">${c.label}</span>
-          <span class="cat-tile__hint">${c.hint}</span>
-        </a>`).join('')}
+      ${CATEGORIES.slice(0, TOP_TILES).map(catTile).join('')}
     </section>
+    ${CATEGORIES.length > TOP_TILES ? `<details class="wrap home__morecats">
+      <summary>More types <small>(${CATEGORIES.slice(TOP_TILES).map((c) => esc(c.label)).join(', ')})</small></summary>
+      <div class="home__cats home__cats--more">${CATEGORIES.slice(TOP_TILES).map(catTile).join('')}</div>
+    </details>` : ''}
 
     <section class="wrap home__block home__featured" hidden>
       <div class="sec-head"><h2 class="sec-title">★ Featured</h2></div>
