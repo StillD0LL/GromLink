@@ -7,7 +7,7 @@ import { auth, requireAuth } from '../lib/auth.js';
 import { href } from '../lib/router.js';
 import { timeAgo, hostOf, favicon, toast, errMsg } from '../lib/ui.js';
 import { avatar } from './avatar.js';
-import { webp } from '../lib/images.js';
+import { imgAttrs } from '../lib/images.js';
 import { linkStatus, brokenNote, siteInfoQuick } from '../lib/linkStatus.js';
 
 /** Small labels: hidden (admin/author only), featured, marked as updated. */
@@ -15,6 +15,31 @@ export const entryFlags = (e) =>
   (e.hidden ? '<span class="flag flag--hidden" title="Only the author and admins can see this entry">Hidden</span>' : '') +
   (e.featured_at ? '<span class="flag flag--featured">★ Featured</span>' : '') +
   (wasUpdated(e) ? `<span class="flag flag--updated" title="Marked as updated ${esc(timeAgo(e.bumped_at))}">Updated</span>` : '');
+
+// Card widths: one column on phones, ~300-420 px columns elsewhere.
+const FULL = '(max-width: 700px) 100vw, 420px';
+const tile = (u, sizes, widths = [240, 320, 480, 640]) =>
+  `<img ${imgAttrs(u, widths, sizes)} alt="" loading="lazy" decoding="async">`;
+
+/**
+ * The picture at the top of a card. One image fills the 16:9 box, or, if it's tall (portrait
+ * art, phone screenshots), shows whole over a blurred copy. Two images sit side by side; three
+ * or more show one large and two small, with "+N" on the last.
+ */
+function cardCover(imgs, { site = false, spoiler = false } = {}) {
+  const n = imgs.length;
+  const extra = spoiler ? `<button type="button" class="card__spoiler" data-act="reveal" title="Show the picture">⚠ Spoiler · show</button>` : '';
+  const cls = `card__cover ${site ? 'card__cover--site' : ''} ${spoiler ? 'is-spoiler' : ''}`;
+  if (n === 1) return `<div class="${cls}">${tile(imgs[0], FULL, [320, 480, 640, 960]).replace('<img ', '<img class="js-fit" ')}${extra}</div>`;
+  if (n === 2) {
+    return `<div class="${cls} card__cover--m2">${imgs.map((u) => tile(u, '(max-width: 700px) 50vw, 210px')).join('')}${extra}</div>`;
+  }
+  return `<div class="${cls} card__cover--m3">
+    ${tile(imgs[0], '(max-width: 700px) 66vw, 280px', [320, 480, 640])}
+    ${tile(imgs[1], '(max-width: 700px) 33vw, 140px', [160, 240, 320])}
+    <span class="card__more">${tile(imgs[2], '(max-width: 700px) 33vw, 140px', [160, 240, 320])}${n > 3 ? `<b>+${n - 3}</b>` : ''}</span>
+    ${extra}</div>`;
+}
 
 export function entryCard(e, sites = {}) {
   const c = catById(e.category);
@@ -38,11 +63,7 @@ export function entryCard(e, sites = {}) {
   const site = sites[e.id];
   const siteImg = !imgs.length && isSiteEntry(e) && site?.url === e.url ? site.meta?.image : '';
   const coverSrc = imgs[0] || siteImg;
-  const cover = coverSrc
-    ? `<div class="card__cover ${siteImg ? 'card__cover--site' : ''}"><img src="${esc(webp(coverSrc, 640))}" data-src="${esc(coverSrc)}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">${
-        imgs.length > 1 ? `<span class="card__count">🖼 ${imgs.length}</span>` : ''
-      }</div>`
-    : '';
+  const cover = coverSrc ? cardCover(imgs.length ? imgs : [siteImg], { site: !!siteImg, spoiler: e.spoiler }) : '';
   return `
   <article class="card ${coverSrc ? 'card--img' : ''} ${e.hidden ? 'card--hidden' : ''}" data-id="${e.id}" data-cat="${e.category}">
     <a class="card__link" href="#/e/${e.id}" aria-label="${esc(entryTitle(e))}"></a>
@@ -132,6 +153,7 @@ export async function onActClick(ev) {
   if (!btn) return;
   ev.preventDefault();
   ev.stopPropagation();
+  if (btn.dataset.act === 'reveal') return btn.closest('.card__cover')?.classList.remove('is-spoiler'), btn.remove();
   if (!requireAuth()) return;
   const id = btn.closest('[data-id]').dataset.id;
   const on = btn.getAttribute('aria-pressed') !== 'true';

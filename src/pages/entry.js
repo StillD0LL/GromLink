@@ -45,6 +45,8 @@ export async function entryPage(root, { params, query }) {
   const admin = isAdmin();
   const title = entryTitle(e);
   const site = isSiteEntry(e);
+  // image entries: the picture is the page, shown first on a wide dark stage
+  const hero = e.category === 'image' && e.images?.length > 0;
   const notes = Array.isArray(e.changelog) ? e.changelog : [];
   document.title = `${title} · Abyss Archive`;
 
@@ -52,6 +54,7 @@ export async function entryPage(root, { params, query }) {
     <nav class="crumbs"><a href="#/browse">Browse</a> / <a href="${href('/browse', { cat: e.category })}">${c.label}</a></nav>
     ${e.hidden ? `<div class="notice-bar notice-bar--warn">This entry is hidden by a moderator. Only its author and admins can see it.</div>` : ''}
     <div class="notice-bar notice-bar--warn" data-broken hidden></div>
+    ${hero ? '<div class="entry__stage"></div>' : ''}
     <div class="entry__layout">
       <article class="entry__main panel">
         <header class="entry__head">
@@ -124,7 +127,17 @@ export async function entryPage(root, { params, query }) {
   root.innerHTML = '';
   root.append(el);
 
-  if (e.images?.length) el.querySelector('.gallery-slot').append(gallery(e.images, { title }));
+  if (e.images?.length) {
+    // the viewer keeps "?i=3" in the address while it's open, so the link opens that image
+    const base = `#/e/${e.id}`;
+    const g = gallery(e.images, {
+      title, hero, captions: e.image_captions || [], spoiler: !!e.spoiler,
+      onOpen: (i) => history.replaceState(history.state, '', i == null || e.images.length < 2 ? base : `${base}?i=${i + 1}`),
+      linkFor: (i) => `${shareUrl(e.id)}?i=${i + 1}`,
+    });
+    el.querySelector(hero ? '.entry__stage' : '.gallery-slot').append(g);
+    if (query.i) setTimeout(() => g.openAt(+query.i - 1), 50);
+  }
   if (e.category === 'poll' && e.poll_options?.length) el.querySelector('.poll-slot').append(pollBox(e));
 
   el.querySelector('.entry__actions').addEventListener('click', onActClick);

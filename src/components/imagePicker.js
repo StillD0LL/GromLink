@@ -4,8 +4,10 @@ import { html, esc } from '../lib/dom.js';
 import { MAX_IMAGES, webp, isHttpUrl, urlsFromTransfer } from '../lib/images.js';
 import { toast } from '../lib/ui.js';
 
-export function imagePicker(initial = []) {
+export function imagePicker(initial = [], initialCaptions = []) {
   let list = [...initial];
+  // an optional caption per image, in the same order
+  let caps = list.map((_, i) => initialCaptions[i] || '');
   const el = html(`<div class="imgpick">
     <div class="imgpick__drop" tabindex="0">
       <div class="imgpick__drop-in">
@@ -37,6 +39,7 @@ export function imagePicker(initial = []) {
           <button type="button" data-rm aria-label="Remove image">✕</button>
         </span>
         <span class="imgpick__url" title="${esc(u)}">${esc(u.replace(/^https?:\/\//, ''))}</span>
+        <input class="imgpick__cap" data-cap="${i}" maxlength="200" placeholder="Caption (optional)" aria-label="Caption for image ${i + 1}" value="${esc(caps[i] || '')}">
       </li>`)
       .join('');
     countEl.textContent = list.length ? `${list.length}/${MAX_IMAGES} images${list.length > 1 ? ' · shown as a gallery' : ''}` : `Up to ${MAX_IMAGES} images.`;
@@ -54,6 +57,7 @@ export function imagePicker(initial = []) {
       if (list.includes(u)) continue;
       if (list.length >= MAX_IMAGES) { toast(`An entry can have up to ${MAX_IMAGES} images.`, 'error'); break; }
       list.push(u);
+      caps.push('');
       added++;
     }
     if (added) draw();
@@ -107,12 +111,21 @@ export function imagePicker(initial = []) {
     if (mv) {
       const j = i + +mv.dataset.mv;
       [list[i], list[j]] = [list[j], list[i]];
+      [caps[i], caps[j]] = [caps[j], caps[i]];
       draw();
     } else if (e.target.closest('[data-rm]')) {
       list.splice(i, 1);
+      caps.splice(i, 1);
       draw();
     }
   });
+
+  listEl.addEventListener('input', (e) => {
+    const box = e.target.closest('[data-cap]');
+    if (box) caps[+box.dataset.cap] = box.value;
+  });
+  // Enter in a caption shouldn't submit the form
+  listEl.addEventListener('keydown', (e) => e.key === 'Enter' && e.target.closest('[data-cap]') && e.preventDefault());
 
   draw();
   return {
@@ -123,6 +136,10 @@ export function imagePicker(initial = []) {
       drop.scrollIntoView({ behavior: 'smooth', block: 'center' });
       drop.classList.add('is-over');
       setTimeout(() => drop.classList.remove('is-over'), 700);
+    },
+    /** Captions, in the same order as value. */
+    get captions() {
+      return list.map((_, i) => (caps[i] || '').trim());
     },
     get value() {
       if (input.value.trim()) addFromInput();

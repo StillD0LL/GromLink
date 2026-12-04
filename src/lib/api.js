@@ -157,6 +157,11 @@ export async function saveEntry(fields, id) {
   } else if (fields.wasPoll) {
     Object.assign(row, { poll_options: [], poll_multi: false, poll_closes_at: null });
   }
+  // captions and the spoiler flag only when used (or being cleared), so entries still save
+  // before the database has these columns
+  const caps = (fields.captions || []).slice(0, row.images.length).map((c) => (c || '').replace(/\s+/g, ' ').trim().slice(0, 200));
+  if (caps.some(Boolean) || fields.hadCaptions) row.image_captions = caps.some(Boolean) ? caps : [];
+  if (fields.spoiler || fields.wasSpoiler) row.spoiler = !!fields.spoiler;
   if (id) return check(await sb.from('entries').update(row).eq('id', id).select('id').single());
   return check(await sb.from('entries').insert({ ...row, author_id: auth.user.id }).select('id').single());
 }

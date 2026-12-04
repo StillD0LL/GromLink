@@ -9,13 +9,50 @@ export function webp(url, w = 1600) {
   return `${PROXY}?url=${encodeURIComponent(url)}&output=webp&n=-1&w=${w}&we&q=85`;
 }
 
+/** srcset of WebP sizes, so each screen downloads only the size it shows. */
+export const webpSet = (url, widths) => widths.map((w) => `${webp(url, w)} ${w}w`).join(', ');
+
+/**
+ * <img> attributes for a proxied image: a small `src`, a `srcset` of the given widths with
+ * `sizes`, and `data-src` (the original) for the fallback. Values are HTML-escaped.
+ */
+export function imgAttrs(url, widths, sizes) {
+  const e = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return `src="${e(webp(url, widths[0]))}" srcset="${e(webpSet(url, widths))}" sizes="${e(sizes)}" data-src="${e(url)}" referrerpolicy="no-referrer"`;
+}
+
+// Original size and file type, from the proxy's metadata for the image (a few hundred bytes,
+// cached by the proxy and here for the visit).
+const metaCache = new Map();
+export function imageMeta(url) {
+  if (!metaCache.has(url)) {
+    metaCache.set(url, fetch(`${PROXY}?url=${encodeURIComponent(url)}&output=json`, { referrerPolicy: 'no-referrer' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((m) => (m?.width ? { width: m.width, height: m.height, format: String(m.format || '').toUpperCase().replace('JPEG', 'JPG').replace('HEIF', 'AVIF') } : null))
+      .catch(() => null));
+  }
+  return metaCache.get(url);
+}
+
+/** File type from the link itself ("PNG"), used until (or if) the proxy's answer is in. */
+export function extOf(url) {
+  try {
+    const m = new URL(url).pathname.match(/\.(png|jpe?g|gif|webp|avif|bmp|svg|tiff?)$/i);
+    return m ? m[1].toUpperCase().replace('JPEG', 'JPG') : '';
+  } catch {
+    return '';
+  }
+}
+
 /** If the WebP proxy can't fetch an image, fall back to the original URL. Use as onerror on <img>. */
 export function webpFallback(img) {
-  const failed = img.getAttribute('src');
+  const failed = img.currentSrc || img.getAttribute('src');
   if (img._failedSrc === failed) return; // already handled this failure (two listeners can fire)
   img._failedSrc = failed;
   const orig = img.dataset.src;
-  if (orig && img.src !== orig) img.src = orig;
+  // a srcset would win over src, so drop it to load the original
+  if (orig && img.hasAttribute('srcset')) { img.removeAttribute('srcset'); img.removeAttribute('sizes'); img.src = orig; }
+  else if (orig && img.src !== orig) img.src = orig;
   else {
     // Neither the proxy nor the original host will serve it here (usually hotlink protection).
     img.classList.add('is-broken');

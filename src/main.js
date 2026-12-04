@@ -135,6 +135,19 @@ function showNotice() {
 // If the WebP proxy can't load a shared image, show the original URL instead.
 // (error events don't bubble, so listen in the capture phase)
 document.addEventListener('error', (e) => e.target?.matches?.('img[data-src]') && webpFallback(e.target), true);
+// Pictures that adapt to their shape once loaded: tall card covers are shown whole over a
+// blurred copy of themselves (instead of a 16:9 crop), and gallery tiles take their ratio.
+document.addEventListener('load', (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.naturalWidth) return;
+  const r = img.naturalWidth / img.naturalHeight;
+  if (img.classList.contains('js-fit')) {
+    const box = img.parentElement;
+    box.classList.toggle('is-tall', r < 1.25);
+    if (r < 1.25) box.style.setProperty('--bg', `url("${img.currentSrc.replace(/"/g, '%22')}")`);
+  }
+  if (img.classList.contains('js-ratio')) img.closest('.jg__item')?.style.setProperty('--r', Math.min(Math.max(r, 0.45), 3).toFixed(3));
+}, true);
 
 // ---------- boot ----------
 async function boot() {

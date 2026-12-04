@@ -156,7 +156,8 @@ async function main() {
 <script>
   var base = ${JSON.stringify(BASE)};
   var m = location.pathname.slice(base.length - 1).match(/^\\/e\\/([0-9a-f-]{36})\\/?$/i);
-  location.replace(base + (m ? '#/e/' + m[1] : ''));
+  var i = /[?&]i=(\\d{1,2})\\b/.exec(location.search);
+  location.replace(base + (m ? '#/e/' + m[1] + (i ? '?i=' + i[1] : '') : ''));
 </script>
 <p><a href="${esc(BASE)}">Go to ${NAME}</a></p>
 `);
@@ -175,7 +176,7 @@ async function main() {
   const cols = 'id,title,description,category,url,images,created_at,author:profiles!entries_author_id_fkey(handle,display_name)';
   let entries;
   try {
-    entries = await api(`entries?select=${cols},poll_options&order=sort_at.desc`);
+    entries = await api(`entries?select=${cols},poll_options,spoiler&order=sort_at.desc`).catch(() => api(`entries?select=${cols},poll_options&order=sort_at.desc`));
   } catch {
     entries = await api(`entries?select=${cols}&order=created_at.desc`); // database not upgraded yet
   }
@@ -239,8 +240,9 @@ async function main() {
     const by = a.display_name || a.handle ? ` · shared by ${a.display_name || '@' + a.handle}` : '';
     const answers = e.poll_options?.length ? `Vote: ${e.poll_options.join(' · ')}` : '';
     const desc = clip(plain(e.description || '') || answers || `${label}${by} on ${NAME}`, 200);
-    // the entry's own first working image, else the linked site's preview image
-    const okImg = (e.images || []).find((src) => !broken[e.id]?.images?.includes(src)) || sites[e.id]?.meta?.image;
+    // the entry's own first working image, else the linked site's preview image;
+    // spoiler / sensitive entries show the site's default art instead
+    const okImg = e.spoiler ? '' : (e.images || []).find((src) => !broken[e.id]?.images?.includes(src)) || sites[e.id]?.meta?.image;
     const url = `${SITE}e/${e.id}/`;
     const app = `${BASE}#/e/${e.id}`;
     const page = `<!doctype html>
@@ -251,7 +253,7 @@ async function main() {
     <title>${esc(clip(title, 90))} · ${NAME}</title>
     ${tags({ title: `${clip(title, 90)} · ${label}`, desc, url, image: okImg ? ogImage(okImg) : DEFAULT_IMG, type: 'article' })}
     <meta http-equiv="refresh" content="0; url=${esc(app)}">
-    <script>location.replace(${JSON.stringify(app)});</script>
+    <script>var i = /[?&]i=(\\d{1,2})\\b/.exec(location.search); location.replace(${JSON.stringify(app)} + (i ? '?i=' + i[1] : ''));</script>
   </head>
   <body style="background:#0d0c10;color:#ece8e1;font-family:system-ui,sans-serif;padding:40px">
     <p><a style="color:#f2dcaa" href="${esc(app)}">Open “${esc(title)}” on ${NAME}</a></p>

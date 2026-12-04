@@ -123,6 +123,10 @@ alter table public.entries add column if not exists poll_counts int[] not null d
 alter table public.entries add column if not exists poll_voters int not null default 0;
 alter table public.entries add column if not exists poll_multi boolean not null default false;
 alter table public.entries add column if not exists poll_closes_at timestamptz;
+-- Images: an optional short caption per image (same order as images; empty when none), and a
+-- spoiler / sensitive flag that blurs the pictures until someone clicks them.
+alter table public.entries add column if not exists image_captions text[] not null default '{}';
+alter table public.entries add column if not exists spoiler boolean not null default false;
 
 create index if not exists entries_sort_idx      on public.entries (sort_at desc);
 create index if not exists entries_comments_idx  on public.entries (comment_count desc, sort_at desc);
@@ -148,6 +152,7 @@ alter table public.entries drop constraint if exists entries_title_check;
 alter table public.entries drop constraint if exists entries_url_check;
 alter table public.entries drop constraint if exists entries_category_check;
 alter table public.entries drop constraint if exists entries_images_check;
+alter table public.entries drop constraint if exists entries_captions_check;
 alter table public.entries drop constraint if exists entries_link_or_images;
 alter table public.entries alter column url set default '';
 alter table public.entries alter column title set default '';
@@ -160,6 +165,8 @@ alter table public.entries add constraint entries_category_check
   check (category in ('link', 'file', 'repo', 'doc', 'guide', 'tool', 'image', 'poll', 'other'));
 alter table public.entries add constraint entries_images_check
   check (cardinality(images) <= 20 and public.all_http_urls(images));
+alter table public.entries add constraint entries_captions_check
+  check (cardinality(image_captions) <= cardinality(images));
 -- Every entry needs a link or images, except documents and guides, which can be
 -- written entirely in the description (it must then not be empty), and polls.
 alter table public.entries add constraint entries_link_or_images
@@ -329,17 +336,23 @@ begin
       select left(lower(trim(x)), 24) as t from unnest(new.tags) as x
     ) s where t <> ''
   ), '{}');
-  -- images: trimmed, no blanks, no duplicates, original order kept
+  -- images: trimmed, no blanks, no duplicates, original order kept. Each caption stays with
+  -- its image: one line, at most 200 characters; no captions at all when every one is empty.
   new.url := trim(coalesce(new.url, ''));
   new.title := trim(coalesce(new.title, ''));
-  new.images := coalesce((
-    select array_agg(u order by first_pos) from (
-      select trim(x) as u, min(pos) as first_pos
-      from unnest(new.images) with ordinality as a(x, pos)
-      where trim(x) <> ''
-      group by trim(x)
-    ) s
-  ), '{}');
+  select coalesce(array_agg(u order by p), '{}'), coalesce(array_agg(c order by p), '{}')
+    into new.images, new.image_captions
+  from (
+    select distinct on (trim(x)) trim(x) as u, p,
+           left(btrim(regexp_replace(coalesce(cap, ''), '[[:space:]]+', ' ', 'g')), 200) as c
+    from unnest(new.images, coalesce(new.image_captions, '{}')) with ordinality as a(x, cap, p)
+    where trim(coalesce(x, '')) <> ''
+    order by trim(x), p
+  ) s;
+  if not exists (select 1 from unnest(new.image_captions) as c where c <> '') then
+    new.image_captions := '{}';
+  end if;
+  new.spoiler := coalesce(new.spoiler, false);
   -- polls: trimmed answers; other types carry no poll fields
   if new.category = 'poll' then
     new.poll_options := array(select trim(x) from unnest(new.poll_options) with ordinality as a(x, pos) order by pos);
@@ -363,8 +376,8 @@ begin
   -- The edit date moves only when the content itself changes (or it is marked as updated),
   -- not when an admin hides or features it.
   if tg_op = 'UPDATE' then
-    if (new.title, new.url, new.description, new.category, new.tags, new.images, new.poll_options)
-       is distinct from (old.title, old.url, old.description, old.category, old.tags, old.images, old.poll_options)
+    if (new.title, new.url, new.description, new.category, new.tags, new.images, new.poll_options, new.image_captions, new.spoiler)
+       is distinct from (old.title, old.url, old.description, old.category, old.tags, old.images, old.poll_options, old.image_captions, old.spoiler)
        or new.bumped_at is distinct from old.bumped_at then
       new.updated_at := now();
     else

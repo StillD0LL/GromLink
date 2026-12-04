@@ -72,6 +72,8 @@ export async function submitPage(root, { params }) {
       <div class="field">
         <span class="field__label">Images <small class="muted">(optional, several images become a gallery)</small></span>
         <div data-images></div>
+        <label class="check imgpick__spoiler"><input type="checkbox" name="spoiler" ${entry.spoiler ? 'checked' : ''}>
+          Spoiler or sensitive: blur the pictures until someone clicks them</label>
       </div>
 
       <label class="field">
@@ -106,7 +108,7 @@ export async function submitPage(root, { params }) {
   const form = el.querySelector('form');
   const tags = tagInput(entry.tags);
   el.querySelector('[data-tags]').append(tags.el);
-  const pics = imagePicker(entry.images || []);
+  const pics = imagePicker(entry.images || [], entry.image_captions || []);
   el.querySelector('[data-images]').append(pics.el);
   // Documents and guides can be written in the description alone; others need a link or images.
   const TEXT_ONLY = ['doc', 'guide'];
@@ -223,6 +225,10 @@ export async function submitPage(root, { params }) {
       description: desc.value,
       tags: tags.value,
       images: pics.value,
+      captions: pics.captions,
+      hadCaptions: (entry.image_captions || []).some(Boolean),
+      spoiler: form.spoiler.checked,
+      wasSpoiler: !!entry.spoiler,
       wasPoll,
     };
     const problems = [];
