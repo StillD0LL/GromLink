@@ -43,6 +43,9 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           SITE_URL: ${{ steps.pages.outputs.base_url }}
+          # GitHub info + releases for repository entries: the workflow's own read-only token
+          # allows 1,000 API calls an hour, so visitors' browsers don't have to call GitHub.
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

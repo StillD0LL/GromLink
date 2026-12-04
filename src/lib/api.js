@@ -1,6 +1,7 @@
 // All database calls live here so pages stay about rendering.
 import { sb } from './supabase.js';
 import { auth } from './auth.js';
+import { BASE } from './dom.js';
 
 export const CATEGORIES = [
   { id: 'link', label: 'Website', icon: '🔗', hint: 'A useful website or page' },
@@ -353,27 +354,87 @@ export function parseGithub(url) {
   return m ? { owner: m[1], repo: m[2] } : null;
 }
 
-export async function githubRepo(url) {
+// Repository info and releases normally come from gh/*.json, written by the hourly deploy job
+// (scripts/github-snapshot.mjs), so visitors don't call GitHub at all. Only entries newer than
+// the last run fall back to GitHub's public API, which allows 60 calls an hour per visitor:
+// those answers are cached for 6 hours, and once GitHub says the limit is used up, this browser
+// makes no more GitHub calls until it resets.
+const GH_CACHE_MS = 6 * 3600e3;
+const GH_BLOCK = 'aa-gh-blocked-until';
+const ghKey = (gh) => `${gh.owner}/${gh.repo}`.toLowerCase();
+const ghBlocked = () => Date.now() < +(localStorage.getItem(GH_BLOCK) || 0);
+let ghIndexP = null;
+const ghFileP = new Map();
+
+/** Index of all snapshot repos: { "owner/repo": { fetched_at, stars, latest:{tag,published_at}|null, missing? } } */
+export function githubIndex() {
+  ghIndexP ??= fetch(`${BASE}gh/index.json`, { cache: 'no-cache' })
+    .then((r) => (r.ok ? r.json() : {}))
+    .catch(() => ({}));
+  return ghIndexP;
+}
+
+async function ghApi(path) {
+  if (ghBlocked()) return { blocked: true };
+  const r = await fetch(`https://api.github.com${path}`, { headers: { Accept: 'application/vnd.github+json' } });
+  if ((r.status === 403 || r.status === 429) && r.headers.get('x-ratelimit-remaining') === '0') {
+    const reset = +(r.headers.get('x-ratelimit-reset') || 0) * 1000 || Date.now() + 3600e3;
+    try { localStorage.setItem(GH_BLOCK, String(reset)); } catch {}
+    return { blocked: true };
+  }
+  return r.ok ? { data: await r.json() } : { status: r.status };
+}
+
+const pickRepo = (j) => ({
+  full_name: j.full_name, html_url: j.html_url, description: j.description || '', homepage: j.homepage || '',
+  topics: j.topics || [], stars: j.stargazers_count, forks: j.forks_count, watchers: j.subscribers_count ?? j.watchers_count,
+  open_issues: j.open_issues_count, language: j.language || '',
+  license: j.license?.spdx_id && j.license.spdx_id !== 'NOASSERTION' ? j.license.spdx_id : j.license?.name || '',
+  default_branch: j.default_branch, archived: !!j.archived, fork: !!j.fork, pushed_at: j.pushed_at, owner_avatar: j.owner?.avatar_url || '',
+});
+const pickReleases = (list) => (Array.isArray(list) ? list : []).filter((r) => !r.draft).slice(0, 5).map((r) => ({
+  tag: r.tag_name, name: r.name || '', url: r.html_url, published_at: r.published_at || r.created_at, prerelease: !!r.prerelease,
+  body: (r.body || '').slice(0, 6000),
+  assets: (r.assets || []).slice(0, 30).map((a) => ({ name: a.name, size: a.size, downloads: a.download_count, url: a.browser_download_url })),
+}));
+
+/**
+ * { fetched_at, repo, releases, live? } for a GitHub repository link, or null.
+ * withReleases=false skips the releases call in the fallback (the submit form only needs repo info).
+ */
+export async function githubSnapshot(url, { withReleases = true } = {}) {
   const gh = parseGithub(url);
   if (!gh) return null;
-  const key = `aa-gh:${gh.owner}/${gh.repo}`.toLowerCase();
+  const key = ghKey(gh);
+  const idx = await githubIndex();
+  if (idx[key]?.missing) return null;
+  if (idx[key]) {
+    if (!ghFileP.has(key)) {
+      ghFileP.set(key, fetch(`${BASE}gh/${key.replace('/', '__')}.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+    }
+    const snap = await ghFileP.get(key);
+    if (snap) return snap;
+  }
+  // not in the hourly snapshot yet: ask GitHub, with a 6-hour cache in this browser
+  const cacheKey = `aa-gh2:${key}`;
   try {
-    const hit = JSON.parse(localStorage.getItem(key) || 'null');
-    if (hit && Date.now() - hit.t < 6 * 3600e3) return hit.d;
+    const hit = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+    if (hit && Date.now() - hit.t < GH_CACHE_MS && (hit.d.releases || !withReleases)) return hit.d;
   } catch {}
-  const r = await fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}`, { headers: { Accept: 'application/vnd.github+json' } });
-  if (!r.ok) return null;
-  const j = await r.json();
-  const d = {
-    name: j.full_name,
-    description: j.description || '',
-    stars: j.stargazers_count,
-    forks: j.forks_count,
-    language: j.language || '',
-    topics: j.topics || [],
-    updated: j.pushed_at,
-    license: j.license?.spdx_id || '',
-  };
-  try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), d })); } catch {}
+  const repo = await ghApi(`/repos/${gh.owner}/${gh.repo}`);
+  if (!repo.data) return null;
+  let releases = null;
+  if (withReleases) {
+    const rel = await ghApi(`/repos/${gh.owner}/${gh.repo}/releases?per_page=8`);
+    releases = rel.data ? pickReleases(rel.data) : null;
+  }
+  const d = { fetched_at: new Date().toISOString(), repo: pickRepo(repo.data), releases, live: true };
+  try { localStorage.setItem(cacheKey, JSON.stringify({ t: Date.now(), d })); } catch {}
   return d;
+}
+
+/** Short repo info for the submit form's "Fill from GitHub" button. */
+export async function githubRepo(url) {
+  const s = await githubSnapshot(url, { withReleases: false });
+  return s && { name: s.repo.full_name, description: s.repo.description, topics: s.repo.topics || [] };
 }

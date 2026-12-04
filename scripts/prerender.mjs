@@ -12,6 +12,7 @@
 // Usage: node scripts/prerender.mjs [distDir]
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { githubSnapshot } from './github-snapshot.mjs';
 
 const DIST = process.argv[2] || 'dist';
 const SUPA = (process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
@@ -193,6 +194,13 @@ async function main() {
     console.log(`prerender: checked ${due.length} entries, ${Object.keys(broken).length} with problems`);
   }
   await writeFile(join(DIST, 'link-status.json'), JSON.stringify({ checked_at: new Date().toISOString(), broken, checked }));
+
+  // GitHub info + latest releases for repository entries (scripts/github-snapshot.mjs).
+  try {
+    await githubSnapshot({ entries, dist: DIST, site: SITE });
+  } catch (err) {
+    console.error('github snapshot failed:', err);
+  }
 
   // One preview page per entry.
   for (const e of entries) {

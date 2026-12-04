@@ -1,6 +1,6 @@
 // Entry card + feed grid with like/bookmark toggles.
 import { esc, plain, $$ } from '../lib/dom.js';
-import { catById, entryTitle, wasUpdated, myMarks, setLike, setBookmark, pollClosed } from '../lib/api.js';
+import { catById, entryTitle, wasUpdated, myMarks, setLike, setBookmark, pollClosed, parseGithub, githubIndex } from '../lib/api.js';
 import { pollMini } from './poll.js';
 import { auth, requireAuth } from '../lib/auth.js';
 import { href } from '../lib/router.js';
@@ -73,7 +73,23 @@ export async function renderGrid(grid, entries, { append = false } = {}) {
     grid.addEventListener('click', onActClick);
   }
   flagBroken(grid, entries.map((e) => e.id));
+  flagReleases(grid, entries);
   await applyMarks(grid, entries.map((e) => e.id));
+}
+
+/** "⇣ v1.4.2 · 3 days ago" on GitHub repository cards, from the hourly snapshot (no GitHub calls). */
+export async function flagReleases(root, entries) {
+  const repos = entries.map((e) => [e.id, parseGithub(e.url)]).filter(([, g]) => g);
+  if (!repos.length) return;
+  const idx = await githubIndex();
+  repos.forEach(([id, g]) => {
+    const latest = idx[`${g.owner}/${g.repo}`.toLowerCase()]?.latest;
+    if (!latest) return;
+    $$(`[data-id="${id}"] .card__flags`, root).forEach((box) => {
+      if (box.querySelector('.flag--release')) return;
+      box.insertAdjacentHTML('beforeend', `<span class="flag flag--release" title="Latest release on GitHub">⇣ ${esc(latest.tag)} · ${esc(timeAgo(latest.published_at))}</span>`);
+    });
+  });
 }
 
 /** Add a "may be broken" flag to cards whose link or images failed the last scheduled check. */

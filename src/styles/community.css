@@ -129,3 +129,58 @@
 .pollopts__n { width: 1.6em; text-align: right; color: var(--muted); font-size: 13px; }
 .pollopts__more { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin-top: 4px; }
 .pollopts__more .check input[type='datetime-local'] { width: auto; height: auto; padding: 6px 10px; color-scheme: dark; }
+
+/* ---------- repository layout (GitHub info + releases) ---------- */
+.repo { display: grid; gap: 10px; margin: 6px 0 16px; padding: 16px; border: 1px solid rgba(185, 163, 240, 0.3); border-left: 3px solid #b9a3f0; border-radius: var(--radius); background: rgba(185, 163, 240, 0.05); }
+.repo__top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.repo__avatar { width: 28px; height: 28px; border-radius: 6px; background: #f3effb; } /* transparent org logos */
+.repo__name { font-size: 18px; font-weight: 600; color: #d4c6ff; overflow-wrap: anywhere; }
+.repo__name:hover { text-decoration: underline; }
+.repo__desc { margin: 0; color: #dcd6cc; font-size: 15px; }
+.repo__home { justify-self: start; color: #c9b9ff; font-size: 14px; overflow-wrap: anywhere; }
+.repo__home:hover { text-decoration: underline; }
+.repo__topics { display: flex; flex-wrap: wrap; gap: 6px; }
+.repo__topic { padding: 2px 10px; border-radius: 999px; font-size: 12px; color: #d4c6ff; background: rgba(185, 163, 240, 0.14); }
+.repo__stats { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 2px 0 0; padding: 0; font-size: 13px; color: var(--muted); }
+.repo__stats b { color: var(--text); font-weight: 600; }
+.repo__stats a { color: inherit; }
+.repo__stats a:hover b { color: #d4c6ff; }
+.repo__lang { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: #b9a3f0; vertical-align: -1px; }
+
+.relcard { display: grid; gap: 6px; padding: 16px 18px; }
+.relcard__tag { font: 600 20px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace; color: #d4c6ff; overflow-wrap: anywhere; }
+.relcard__name { color: var(--text); font-size: 14px; }
+.relcard time { font-size: 12.5px; }
+.relcard__btn { margin-top: 6px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+.relcard__btn small { font-size: 11.5px; opacity: 0.8; overflow-wrap: anywhere; }
+
+.releases { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line-2); }
+.releases .sec-head { margin-bottom: 10px; }
+.releases__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rel details { border: 1px solid var(--line-2); border-radius: var(--radius); background: rgba(255, 255, 255, 0.02); }
+.rel details[open] { border-color: rgba(185, 163, 240, 0.35); }
+.rel summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px; cursor: pointer; list-style: none; }
+.rel summary::-webkit-details-marker { display: none; }
+.rel summary::before { content: '▸'; color: var(--muted); transition: transform 0.2s; }
+.rel details[open] summary::before { transform: rotate(90deg); }
+.rel__tag { font: 600 14px ui-monospace, SFMono-Regular, Consolas, monospace; color: #d4c6ff; }
+.rel__name { color: var(--text); font-size: 14px; }
+.rel__time { margin-left: auto; font-size: 12.5px; }
+.rel__body { display: grid; gap: 12px; padding: 4px 16px 14px 32px; }
+.rel__notes { font-size: 14px; max-height: 420px; overflow: auto; overflow-wrap: anywhere; }
+.rel__notes :not(pre) > code { white-space: normal; overflow-wrap: anywhere; }
+.rel__assets { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.rel__assets li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 6px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.03); }
+.rel__assets a { color: #d4c6ff; overflow-wrap: anywhere; }
+.rel__assets a:hover, .rel__link:hover { text-decoration: underline; }
+.rel__link { justify-self: start; font-size: 13px; }
+.rel__more summary { cursor: pointer; font-size: 13px; margin-bottom: 6px; list-style: none; }
+.rel__more summary::-webkit-details-marker { display: none; }
+.rel__more[open] summary { display: none; }
+.releases__src { margin-top: 10px; font-size: 12px; }
+.flag--release { color: #d4c6ff; border-color: rgba(185, 163, 240, 0.45); background: rgba(185, 163, 240, 0.1); }
+
+@media (max-width: 600px) {
+  .rel__body { padding-left: 14px; }
+  .rel__time { margin-left: 0; width: 100%; }
+}

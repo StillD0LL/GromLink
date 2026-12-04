@@ -2,7 +2,7 @@
 // version notes, share / collection / admin actions, comments.
 import { html, esc } from '../lib/dom.js';
 import {
-  catById, entryTitle, wasUpdated, getEntry, deleteEntry, githubRepo, parseGithub, listEntries,
+  catById, entryTitle, wasUpdated, getEntry, deleteEntry, githubSnapshot, parseGithub, listEntries,
   markUpdated, isAdmin, setEntryHidden, setEntryFeatured,
 } from '../lib/api.js';
 import { configured } from '../lib/supabase.js';
@@ -15,6 +15,7 @@ import { avatar } from '../components/avatar.js';
 import { gallery } from '../components/gallery.js';
 import { openCollectionPicker } from '../components/collectionPicker.js';
 import { pollBox } from '../components/poll.js';
+import { repoHeader, latestReleaseCard, releasesSection } from '../components/repoPanel.js';
 import { linkStatus, brokenNote } from '../lib/linkStatus.js';
 import { shareUrl, copyText, shareTargets } from '../lib/share.js';
 import { fmtDate, timeAgo, hostOf, favicon, toast, errMsg, confirmDialog, promptDialog, loading, emptyState, errorState } from '../lib/ui.js';
@@ -85,6 +86,7 @@ export async function entryPage(root, { params, query }) {
         <details class="toc" hidden open><summary>Contents</summary><ol></ol></details>
         ${e.description ? `<div class="md entry__desc">${markdown(e.description)}</div>` : e.category === 'poll' ? '' : `<p class="muted">No description.</p>`}
         ${e.tags.length ? `<div class="tags">${e.tags.map((t) => `<a class="tag" href="${href('/browse', { tag: t })}">#${esc(t)}</a>`).join('')}</div>` : ''}
+        <div class="releases-slot"></div>
       </article>
       <aside class="entry__side">
         <a class="panel author-card" href="#/u/${esc(a.handle)}" style="--acc:${esc(a.accent || '#d8b678')}">
@@ -97,6 +99,7 @@ export async function entryPage(root, { params, query }) {
           <dt>Likes</dt><dd>${e.like_count}</dd>
           <dt>Comments</dt><dd class="meta__comments">${e.comment_count}</dd>
         </dl>
+        <div class="rel-side-slot"></div>
         ${notes.length ? `<section class="panel versions">
           <h2 class="side__title">Version notes</h2>
           <ol>${notes.map((n) => `<li><time title="${esc(n.at)}">${fmtDate(n.at)}</time>${n.note ? `<span>${esc(n.note)}</span>` : '<span class="muted">Updated</span>'}</li>`).join('')}</ol>
@@ -215,18 +218,14 @@ export async function entryPage(root, { params, query }) {
   el.querySelector('.entry__comments').append(comments);
   if (query.c) setTimeout(() => comments.scrollIntoView({ behavior: 'smooth' }), 300);
 
+  // ---- GitHub repository: info, latest release and releases (from the hourly snapshot)
   if (parseGithub(e.url)) {
-    githubRepo(e.url)
-      .then((g) => {
-        if (!g) return;
-        el.querySelector('.gh-slot').innerHTML = `<div class="gh">
-          <b class="gh__name">${esc(g.name)}</b>
-          ${g.description ? `<p>${esc(g.description)}</p>` : ''}
-          <div class="gh__stats">
-            <span>★ ${g.stars.toLocaleString()}</span><span>⑂ ${g.forks.toLocaleString()}</span>
-            ${g.language ? `<span>● ${esc(g.language)}</span>` : ''}${g.license ? `<span>⚖ ${esc(g.license)}</span>` : ''}
-            ${g.updated ? `<span>updated ${timeAgo(g.updated)}</span>` : ''}
-          </div></div>`;
+    githubSnapshot(e.url)
+      .then((s) => {
+        if (!s?.repo) return;
+        el.querySelector('.gh-slot').innerHTML = repoHeader(s);
+        el.querySelector('.rel-side-slot').innerHTML = latestReleaseCard(s);
+        el.querySelector('.releases-slot').innerHTML = releasesSection(s);
       })
       .catch(() => {});
   }

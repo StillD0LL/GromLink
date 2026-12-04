@@ -10,6 +10,7 @@ A community site, themed with Duet Night Abyss art, where people share **links, 
 - Follow people and switch the home feed to **Following**; build public **collections** (named lists of entries).
 - Comment replies and **@mentions**, with a notifications bell for replies, mentions, likes, new comments and followers.
 - Polls: 2 to 10 answers, one or several choices, an optional end time. Votes are private and can be changed until the poll ends; cards show the leading answers.
+- GitHub repository entries mirror the repo: stars, forks, issues, language, license, topics and last update, plus the latest 5 releases with notes and download files. The data is refreshed hourly by the deploy job, so visitors don't run into GitHub's rate limit.
 - Copy-link and share buttons; share links get proper previews (title, image) in Discord, X and Reddit.
 - Long documents and guides get a table of contents from their headings. Authors can **mark an entry as updated** with a version note; it moves back up the lists with an *Updated* label.
 - An hourly link check flags entries whose link or images stopped loading.
