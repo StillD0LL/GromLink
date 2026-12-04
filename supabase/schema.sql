@@ -110,7 +110,7 @@ alter table public.entries add constraint entries_title_check
 alter table public.entries add constraint entries_url_check
   check (url = '' or (url ~* '^https?://[^\s]+$' and char_length(url) <= 1000));
 alter table public.entries add constraint entries_category_check
-  check (category in ('link', 'file', 'repo', 'guide', 'tool', 'image', 'other'));
+  check (category in ('link', 'file', 'repo', 'doc', 'guide', 'tool', 'image', 'other'));
 alter table public.entries add constraint entries_images_check
   check (cardinality(images) <= 20 and public.all_http_urls(images));
 alter table public.entries add constraint entries_link_or_images
@@ -191,6 +191,7 @@ returns text language sql stable security definer set search_path = public as $$
       when 'link'  then 'website link site page'
       when 'file'  then 'file download'
       when 'repo'  then 'repository repo github gitlab code'
+      when 'doc'   then 'document documents doc docs pdf notes reference'
       when 'guide' then 'guide tutorial walkthrough'
       when 'tool'  then 'tool app utility'
       when 'image' then 'image images picture gallery art'

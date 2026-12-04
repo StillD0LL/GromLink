@@ -92,7 +92,7 @@ a.chip:hover { border-color: var(--gold); }
 .chip.is-on { background: var(--gold); color: #241a09; border-color: var(--gold); }
 .chips--sm .chip { font-size: 12px; }
 .chip--link { --c: #7fb6e8; } .chip--file { --c: #e8b07f; } .chip--repo { --c: #b9a3f0; }
-.chip--guide { --c: #8fd1a7; } .chip--tool { --c: #e88f9c; } .chip--image { --c: #f0d27a; } .chip--other { --c: #c9c3b8; }
+.chip--doc { --c: #e6dcc6; } .chip--guide { --c: #8fd1a7; } .chip--tool { --c: #e88f9c; } .chip--image { --c: #f0d27a; } .chip--other { --c: #c9c3b8; }
 .card .chip, .entry__head .chip { color: var(--c); border-color: color-mix(in srgb, var(--c) 40%, transparent); background: color-mix(in srgb, var(--c) 10%, transparent); }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag { font-size: 12.5px; color: var(--gold); padding: 1px 8px; border-radius: 3px; background: rgba(216, 182, 120, 0.08); }
@@ -116,7 +116,7 @@ a.tag:hover, .tag.is-on { background: rgba(216, 182, 120, 0.22); }
 .card:hover { border-color: var(--line); transform: translateY(-2px); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
 .card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--c, var(--gold)); opacity: 0.6; border-radius: 2px 0 0 2px; }
 .card[data-cat='link'] { --c: #7fb6e8; } .card[data-cat='file'] { --c: #e8b07f; } .card[data-cat='repo'] { --c: #b9a3f0; }
-.card[data-cat='guide'] { --c: #8fd1a7; } .card[data-cat='tool'] { --c: #e88f9c; } .card[data-cat='image'] { --c: #f0d27a; } .card[data-cat='other'] { --c: #c9c3b8; }
+.card[data-cat='doc'] { --c: #e6dcc6; } .card[data-cat='guide'] { --c: #8fd1a7; } .card[data-cat='tool'] { --c: #e88f9c; } .card[data-cat='image'] { --c: #f0d27a; } .card[data-cat='other'] { --c: #c9c3b8; }
 .card__link { position: absolute; inset: 0; z-index: 0; }
 .card a:not(.card__link), .card button { position: relative; z-index: 1; }
 .card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
@@ -167,7 +167,7 @@ a.tag:hover, .tag.is-on { background: rgba(216, 182, 120, 0.22); }
 .hero__lead { max-width: 540px; margin: 16px 0 28px; font-size: clamp(15px, 1.6vw, 18px); color: #e4ded4; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); }
 .hero__cta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
 
-.home__cats { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; margin-top: -60px; position: relative; z-index: 2; }
+.home__cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: -60px; position: relative; z-index: 2; }
 .cat-tile {
   position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 150px; padding: 14px;
   border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; isolation: isolate;
@@ -503,3 +503,29 @@ img.is-broken { visibility: hidden; }
 
 /* Image entries posted without a title */
 .card__title.is-untitled, .entry__title.is-untitled { color: var(--muted, #a49a8a); font-style: italic; }
+
+/* ===== Documents & guides: news-style list (from the original DNA news list, dark theme) ===== */
+.doclist__tabs { position: relative; display: flex; gap: 6px; width: max-content; max-width: 100%; padding: 4px; overflow-x: auto; scrollbar-width: none;
+  background: linear-gradient(90deg, #1b1820, #241f17 70%, rgba(216, 182, 120, 0.18)); border: 1px solid var(--line-2); clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px); }
+.doclist__tabs button { position: relative; z-index: 1; flex: none; padding: 5px 18px; font: 15px var(--display); color: #a59d90; transition: color 0.3s; }
+.doclist__tabs button:hover { color: var(--gold-2); }
+.doclist__tabs button.is-active { color: #14110c; }
+.doclist__ink { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; background: linear-gradient(180deg, var(--gold-2), var(--gold)); transition: transform 0.45s var(--ease-out), width 0.45s var(--ease-out); }
+.doclist__list { margin-top: 14px; }
+.doclist__list > li { border-bottom: 1px solid var(--line-2); animation: docUp 0.5s var(--ease-out) both; animation-delay: var(--d, 0ms); }
+@keyframes docUp { from { opacity: 0; transform: translateY(12px); } }
+.doclist__row { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 4px; color: var(--text, #e8e2d6); transition: background 0.25s, padding 0.25s; }
+.doclist__row:hover, .doclist__row:focus-visible { background: rgba(216, 182, 120, 0.16); padding-left: 12px; }
+.doclist__type { font-size: 12px; color: var(--gold); }
+.doclist__title { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doclist__row:hover .doclist__title { color: var(--gold-2); }
+.doclist__row time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.doclist__empty { padding: 20px 4px; color: var(--muted); }
+.doclist__more { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; font: 15px var(--display); color: var(--gold-2); }
+.doclist__more span { transition: transform 0.25s; }
+.doclist__more:hover span { transform: translateX(4px); }
+@media (max-width: 640px) {
+  .doclist__row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  .doclist__type { grid-column: 1 / -1; }
+  .doclist__tabs button { padding: 5px 12px; font-size: 14px; }
+}

@@ -6,6 +6,7 @@ export const CATEGORIES = [
   { id: 'link', label: 'Website', icon: '🔗', hint: 'A useful website or page' },
   { id: 'file', label: 'File', icon: '📦', hint: 'A download hosted elsewhere (Drive, Mega, Nexus…)' },
   { id: 'repo', label: 'Repository', icon: '⌥', hint: 'A GitHub / GitLab repository' },
+  { id: 'doc', label: 'Document', icon: '📄', hint: 'A document, PDF, notes or reference sheet' },
   { id: 'guide', label: 'Guide', icon: '📜', hint: 'A tutorial, walkthrough or write-up' },
   { id: 'tool', label: 'Tool', icon: '🛠', hint: 'An app, calculator, planner or utility' },
   { id: 'image', label: 'Images', icon: '🖼', hint: 'Screenshots, art or a gallery from image links' },
@@ -52,7 +53,7 @@ export async function listEntries({ cat, tag, q, sort = 'new', author, since, pa
   const words = searchWords(q);
   const run = (mode) => {
     let query = sb.from('entries').select(ENTRY, { count: 'exact' });
-    if (cat) query = query.eq('category', cat);
+    if (cat) query = cat.includes(',') ? query.in('category', cat.split(',')) : query.eq('category', cat);
     if (tag) query = query.contains('tags', [tag.toLowerCase()]);
     if (author) query = query.eq('author_id', author);
     if (since) query = query.gte('created_at', since);

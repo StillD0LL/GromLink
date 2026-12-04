@@ -5,12 +5,14 @@ import { configured } from '../lib/supabase.js';
 import { auth } from '../lib/auth.js';
 import { href } from '../lib/router.js';
 import { renderGrid } from '../components/entryCard.js';
+import { docList } from '../components/docList.js';
 import { loading, emptyState, errorState } from '../lib/ui.js';
 
 const TILE_ART = {
   link: 'imgs/worldview/1-3-1.webp',
   file: 'imgs/worldview/1-3-2.webp',
   repo: 'imgs/worldview/1-3-3.webp',
+  doc: 'imgs/home/pc/bg.webp',
   guide: 'imgs/worldview/1-3-4.webp',
   tool: 'imgs/worldview/1-3-8.webp',
   image: 'imgs/news/default.jpg',
@@ -41,6 +43,11 @@ export async function homePage(root) {
         </a>`).join('')}
     </section>
 
+    <section class="wrap home__block home__docs">
+      <div class="sec-head"><h2 class="sec-title">Documents &amp; guides</h2></div>
+      <div data-k="docs"></div>
+    </section>
+
     <section class="wrap home__block">
       <div class="sec-head"><h2 class="sec-title">Popular this month</h2><a class="link" href="${href('/browse', { sort: 'popular' })}">See all →</a></div>
       <div class="grid" data-k="popular">${loading()}</div>
@@ -59,6 +66,7 @@ export async function homePage(root) {
     popular.innerHTML = fresh.innerHTML = emptyState('The database is not connected yet. See SETUP.md to link a Supabase project.');
     return;
   }
+  el.querySelector('[data-k="docs"]').append(docList());
 
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const [p, n] = await Promise.allSettled([
