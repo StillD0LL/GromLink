@@ -150,10 +150,17 @@ a.tag:hover, .tag.is-on { background: rgba(216, 182, 120, 0.22); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ================= home ================= */
-.hero { position: relative; min-height: min(92vh, 860px); display: flex; align-items: center; overflow: hidden; background: #000 var(--hero) center / cover no-repeat; }
-.hero::before { content: ''; position: absolute; inset: 0; background: inherit; animation: heroZoom 30s ease-in-out infinite alternate; }
+.hero { position: relative; min-height: min(92vh, 860px); display: flex; align-items: center; overflow: hidden; }
+/* The art fades out toward the bottom (a mask, not a colour overlay), so it melts into
+   the page background behind it instead of ending in a hard edge. Ends fully transparent
+   before the bottom so the slow zoom never brings an edge back into view. */
+.hero::before, .hero__shade {
+  -webkit-mask-image: linear-gradient(to bottom, #000 40%, rgba(0, 0, 0, 0.75) 58%, rgba(0, 0, 0, 0.35) 74%, rgba(0, 0, 0, 0.1) 84%, transparent 92%);
+  mask-image: linear-gradient(to bottom, #000 40%, rgba(0, 0, 0, 0.75) 58%, rgba(0, 0, 0, 0.35) 74%, rgba(0, 0, 0, 0.1) 84%, transparent 92%);
+}
+.hero::before { content: ''; position: absolute; inset: 0; background: var(--hero) center / cover no-repeat; animation: heroZoom 30s ease-in-out infinite alternate; }
 @keyframes heroZoom { to { transform: scale(1.08); } }
-.hero__shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5, 4, 8, 0.85) 0%, rgba(5, 4, 8, 0.35) 55%, transparent), linear-gradient(transparent 60%, var(--ink)); }
+.hero__shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5, 4, 8, 0.85) 0%, rgba(5, 4, 8, 0.35) 55%, transparent); }
 .hero__inner { position: relative; padding-top: var(--nav-h); }
 .hero__slogan { width: min(520px, 80vw); margin-bottom: 18px; filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.6)); }
 .hero__title { font: 400 clamp(38px, 6vw, 70px)/1 var(--display); color: var(--gold-2); text-shadow: 0 3px 20px rgba(0, 0, 0, 0.7); }
