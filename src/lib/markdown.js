@@ -23,6 +23,14 @@ export function markdown(src = '') {
   let list = null; // 'ul' | 'ol'
   let para = [];
   let code = null;
+  // Headings get ids (h-<words>) so a table of contents can jump to them.
+  const used = new Map();
+  const slug = (text) => {
+    const base = 'h-' + (text.replace(/<[^>]+>|&\w+;/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60) || 'section');
+    const n = used.get(base) || 0;
+    used.set(base, n + 1);
+    return n ? `${base}-${n + 1}` : base;
+  };
 
   const flushPara = () => {
     if (para.length) out.push(`<p>${inline(para.join('<br>'))}</p>`);
@@ -46,7 +54,8 @@ export function markdown(src = '') {
     if ((m = line.match(/^(#{1,3})\s+(.*)/))) {
       flushPara(); closeList();
       const n = m[1].length + 2; // h3..h5 so they sit under the page title
-      out.push(`<h${n}>${inline(m[2])}</h${n}>`);
+      const text = inline(m[2]);
+      out.push(`<h${n} id="${slug(text)}">${text}</h${n}>`);
     } else if ((m = line.match(/^\s*[-*]\s+(.*)/)) || (m = line.match(/^\s*\d+[.)]\s+(.*)/))) {
       flushPara();
       const kind = /^\s*\d/.test(line) ? 'ol' : 'ul';

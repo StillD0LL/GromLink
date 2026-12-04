@@ -43,33 +43,81 @@ export function searchWords(q) {
 // so the only wildcard a word can carry is _ (any one character), which only loosens a match.
 const anywhere = (w) => `%${w}%`;
 
+export const SORTS = [
+  { id: 'new', label: 'Newest' },
+  { id: 'popular', label: 'Most liked' },
+  { id: 'discussed', label: 'Most discussed' },
+  { id: 'updated', label: 'Recently updated' },
+];
+
+// True once we learn the database hasn't been upgraded yet (schema.sql not re-run):
+// lists then fall back to the columns every version has.
+let legacy = false;
+const isMissingColumn = (err) => err && (err.code === '42703' || /column .* does not exist|search_text|sort_at/i.test(err.message || ''));
+
 /**
- * List entries. opts: { cat, tag, q, sort: 'new'|'popular', author, since, page }
+ * List entries. opts: { cat, tag, q, sort, author, authors, featured, since, page, size }
+ * sort: 'new' (newest, or most recently marked as updated), 'popular', 'discussed', 'updated'.
+ * authors: only entries by these profile ids (the Following feed). featured: admin picks only.
  * Search matches parts of words, in the title, tags, description, link, type and author.
  * Entries containing every word come first; if there are none, entries containing any word
  * are returned instead, with loose: true.
  */
-export async function listEntries({ cat, tag, q, sort = 'new', author, since, page = 0, size = PAGE_SIZE } = {}) {
+export async function listEntries({ cat, tag, q, sort = 'new', author, authors, featured, since, page = 0, size = PAGE_SIZE } = {}) {
+  if (authors && !authors.length) return { data: [], count: 0 };
   const words = searchWords(q);
   const run = (mode) => {
     let query = sb.from('entries').select(ENTRY, { count: 'exact' });
     if (cat) query = cat.includes(',') ? query.in('category', cat.split(',')) : query.eq('category', cat);
     if (tag) query = query.contains('tags', [tag.toLowerCase()]);
     if (author) query = query.eq('author_id', author);
+    if (authors) query = query.in('author_id', authors);
     if (since) query = query.gte('created_at', since);
+    if (featured && !legacy) query = query.not('featured_at', 'is', null).order('featured_at', { ascending: false });
     if (mode === 'all') words.forEach((w) => (query = query.ilike('search_text', anywhere(w))));
     if (mode === 'any') query = query.or(words.map((w) => `search_text.ilike."${anywhere(w)}"`).join(','));
+    if (mode === 'legacy-search') query = query.textSearch('search', q, { type: 'websearch', config: 'simple' });
     if (sort === 'popular') query = query.order('like_count', { ascending: false });
-    return query.order('created_at', { ascending: false }).range(page * size, page * size + size - 1);
+    if (sort === 'discussed') query = query.order('comment_count', { ascending: false });
+    if (sort === 'updated') query = query.order('updated_at', { ascending: false });
+    query = query.order(legacy ? 'created_at' : 'sort_at', { ascending: false });
+    return query.range(page * size, page * size + size - 1);
   };
-  const first = await run(words.length ? 'all' : 'none');
-  // Database not updated yet (schema.sql not re-run): use the old whole-word search.
-  if (first.error && /search_text/.test(first.error.message || '')) {
-    return check(await run('none').textSearch('search', q, { type: 'websearch', config: 'simple' }));
+  if (featured && legacy) return { data: [], count: 0 };
+  const searchMode = () => (!words.length ? 'none' : legacy ? 'legacy-search' : 'all');
+  let first = await run(searchMode());
+  if (!legacy && isMissingColumn(first.error)) {
+    legacy = true;
+    if (featured) return { data: [], count: 0 };
+    first = await run(searchMode());
   }
   const res = check(first);
-  if (words.length > 1 && res.count === 0) return { ...check(await run('any')), loose: true };
+  if (!legacy && words.length > 1 && res.count === 0) return { ...check(await run('any')), loose: true };
   return res;
+}
+
+/** Was this entry marked as updated after it was first shared? */
+export const wasUpdated = (e) => Boolean(e.bumped_at);
+
+/** Mark a document/guide/file as updated, with an optional note for its version notes. */
+export async function markUpdated(entryId, note = '') {
+  check(await sb.rpc('mark_entry_updated', { entry: entryId, note }));
+}
+
+// ---------- admin ----------
+
+export const isAdmin = () => Boolean(auth.profile?.is_admin);
+
+export async function setEntryHidden(id, hidden) {
+  check(await sb.from('entries').update({ hidden }).eq('id', id));
+}
+
+export async function setEntryFeatured(id, on) {
+  check(await sb.from('entries').update({ featured_at: on ? new Date().toISOString() : null }).eq('id', id));
+}
+
+export async function setCommentHidden(id, hidden) {
+  check(await sb.from('comments').update({ hidden }).eq('id', id));
 }
 
 export async function getEntry(id) {
@@ -136,22 +184,121 @@ export async function listMarked(table, userId, page = 0, size = PAGE_SIZE) {
 
 // ---------- comments ----------
 
+const COMMENT_AUTHOR = 'author:profiles(id, handle, display_name, avatar_url, accent)';
+
 export async function listComments(entryId) {
-  return check(
-    await sb
-      .from('comments')
-      .select('id, body, created_at, author:profiles(id, handle, display_name, avatar_url, accent)')
-      .eq('entry_id', entryId)
-      .order('created_at', { ascending: true }),
-  );
+  const cols = `id, body, created_at, parent_id, hidden, ${COMMENT_AUTHOR}`;
+  let res = await sb.from('comments').select(cols).eq('entry_id', entryId).order('created_at', { ascending: true });
+  // database not upgraded yet: no replies or hiding
+  if (isMissingColumn(res.error)) {
+    res = await sb.from('comments').select(`id, body, created_at, ${COMMENT_AUTHOR}`).eq('entry_id', entryId).order('created_at', { ascending: true });
+  }
+  return check(res);
 }
 
-export async function addComment(entryId, body) {
-  check(await sb.from('comments').insert({ entry_id: entryId, author_id: auth.user.id, body: body.trim() }));
+export async function addComment(entryId, body, parentId = null) {
+  const row = { entry_id: entryId, author_id: auth.user.id, body: body.trim() };
+  if (parentId) row.parent_id = parentId;
+  check(await sb.from('comments').insert(row));
 }
 
 export async function deleteComment(id) {
   check(await sb.from('comments').delete().eq('id', id));
+}
+
+// ---------- follows ----------
+
+export async function followCounts(userId) {
+  const [a, b] = await Promise.all([
+    sb.from('follows').select('*', { count: 'exact', head: true }).eq('followee_id', userId),
+    sb.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', userId),
+  ]);
+  return { followers: a.count ?? 0, following: b.count ?? 0 };
+}
+
+export async function isFollowing(userId) {
+  if (!auth.user) return false;
+  const { data } = await sb.from('follows').select('followee_id').match({ follower_id: auth.user.id, followee_id: userId }).maybeSingle();
+  return Boolean(data);
+}
+
+export async function setFollow(userId, on) {
+  const t = sb.from('follows');
+  check(on ? await t.insert({ follower_id: auth.user.id, followee_id: userId }) : await t.delete().match({ follower_id: auth.user.id, followee_id: userId }));
+}
+
+/** Profile ids the signed-in user follows. */
+export async function followingIds() {
+  if (!auth.user) return [];
+  return check(await sb.from('follows').select('followee_id').eq('follower_id', auth.user.id).limit(1000)).map((r) => r.followee_id);
+}
+
+// ---------- collections ----------
+
+const COLLECTION = 'id, title, description, created_at, updated_at, owner_id, owner:profiles(id, handle, display_name, avatar_url, accent), items:collection_items(count)';
+const withCount = (c) => ({ ...c, count: c.items?.[0]?.count ?? 0 });
+
+export async function listCollections(ownerId) {
+  return check(await sb.from('collections').select(COLLECTION).eq('owner_id', ownerId).order('updated_at', { ascending: false })).map(withCount);
+}
+
+export async function getCollection(id) {
+  const c = check(await sb.from('collections').select(COLLECTION).eq('id', id).maybeSingle());
+  return c && withCount(c);
+}
+
+/** Entries in a collection, most recently added first. */
+export async function collectionEntries(id, page = 0, size = PAGE_SIZE) {
+  const { data, count } = check(
+    await sb.from('collection_items').select(`added_at, entry:entries(${ENTRY})`, { count: 'exact' })
+      .eq('collection_id', id).order('added_at', { ascending: false }).range(page * size, page * size + size - 1),
+  );
+  return { data: data.map((r) => r.entry).filter(Boolean), count };
+}
+
+export async function saveCollection({ title, description = '' }, id) {
+  const row = { title: title.trim(), description: description.trim() };
+  if (id) return check(await sb.from('collections').update(row).eq('id', id).select('id').single());
+  return check(await sb.from('collections').insert({ ...row, owner_id: auth.user.id }).select('id').single());
+}
+
+export async function deleteCollection(id) {
+  check(await sb.from('collections').delete().eq('id', id));
+}
+
+/** The signed-in user's collections, each with has: whether it holds this entry. */
+export async function myCollectionsFor(entryId) {
+  const [cols, items] = await Promise.all([
+    sb.from('collections').select('id, title, updated_at').eq('owner_id', auth.user.id).order('updated_at', { ascending: false }),
+    sb.from('collection_items').select('collection_id, collections!inner(owner_id)').eq('entry_id', entryId).eq('collections.owner_id', auth.user.id),
+  ]);
+  const inSet = new Set(check(items).map((r) => r.collection_id));
+  return check(cols).map((c) => ({ ...c, has: inSet.has(c.id) }));
+}
+
+export async function setInCollection(collectionId, entryId, on) {
+  const t = sb.from('collection_items');
+  check(on ? await t.insert({ collection_id: collectionId, entry_id: entryId }) : await t.delete().match({ collection_id: collectionId, entry_id: entryId }));
+}
+
+// ---------- notifications ----------
+
+export async function listNotifications(limit = 30) {
+  return check(
+    await sb.from('notifications')
+      .select('id, kind, read_at, created_at, entry_id, comment_id, actor:profiles!notifications_actor_id_fkey(handle, display_name, avatar_url, accent), entry:entries(id, title, images)')
+      .eq('user_id', auth.user.id).order('created_at', { ascending: false }).limit(limit),
+  );
+}
+
+export async function unreadCount() {
+  const { count, error } = await sb.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', auth.user.id).is('read_at', null);
+  if (error) return 0; // e.g. database not upgraded yet
+  return count ?? 0;
+}
+
+export async function markAllRead() {
+  check(await sb.from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', auth.user.id).is('read_at', null));
 }
 
 // ---------- profiles ----------

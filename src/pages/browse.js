@@ -1,13 +1,13 @@
 // Browse / search: category chips, tag filter, search, sort, load more.
 import { html, esc } from '../lib/dom.js';
-import { CATEGORIES, listEntries, popularTags, PAGE_SIZE } from '../lib/api.js';
+import { CATEGORIES, SORTS, listEntries, popularTags, PAGE_SIZE } from '../lib/api.js';
 import { configured } from '../lib/supabase.js';
 import { href, go } from '../lib/router.js';
 import { renderGrid } from '../components/entryCard.js';
 import { loading, emptyState, errorState } from '../lib/ui.js';
 
 export async function browsePage(root, { query }) {
-  const f = { q: query.q || '', cat: query.cat || '', tag: query.tag || '', sort: query.sort === 'popular' ? 'popular' : 'new' };
+  const f = { q: query.q || '', cat: query.cat || '', tag: query.tag || '', sort: SORTS.some((s) => s.id === query.sort) ? query.sort : 'new' };
   const link = (over) => href('/browse', { ...f, ...over });
 
   const el = html(`<div class="wrap page-pad browse">
@@ -18,8 +18,7 @@ export async function browsePage(root, { query }) {
     <form class="toolbar" role="search">
       <input class="input toolbar__q" name="q" type="search" placeholder="Search titles, tags, links, authors…" value="${esc(f.q)}">
       <select class="input toolbar__sort" name="sort" aria-label="Sort">
-        <option value="new" ${f.sort === 'new' ? 'selected' : ''}>Newest</option>
-        <option value="popular" ${f.sort === 'popular' ? 'selected' : ''}>Most liked</option>
+        ${SORTS.map((s) => `<option value="${s.id}" ${f.sort === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
       </select>
       <button class="btn btn--gold">Search</button>
     </form>

@@ -1,8 +1,13 @@
 // Public profile with tabs: Contributions, Liked, Bookmarks (owner only), About.
 import { html, esc } from '../lib/dom.js';
-import { getProfileByHandle, getEntry, listEntries, listMarked, PAGE_SIZE, CATEGORIES } from '../lib/api.js';
+import {
+  getProfileByHandle, getEntry, listEntries, listMarked, PAGE_SIZE, CATEGORIES,
+  followCounts, isFollowing, setFollow, listCollections,
+} from '../lib/api.js';
 import { configured } from '../lib/supabase.js';
-import { auth } from '../lib/auth.js';
+import { auth, requireAuth } from '../lib/auth.js';
+import { collectionCard } from './collection.js';
+import { toast, errMsg } from '../lib/ui.js';
 import { href } from '../lib/router.js';
 import { markdown } from '../lib/markdown.js';
 import { bannerSrc } from '../lib/banners.js';
@@ -25,6 +30,7 @@ export async function profilePage(root, { params, query }) {
   const mine = auth.user?.id === p.id;
   const tabs = [
     { id: 'entries', label: 'Contributions' },
+    { id: 'collections', label: 'Collections' },
     { id: 'liked', label: 'Liked' },
     ...(mine ? [{ id: 'saved', label: 'Bookmarks 🔒' }] : []),
     { id: 'about', label: 'About' },
@@ -42,12 +48,15 @@ export async function profilePage(root, { params, query }) {
         <h1 class="profile__name">${esc(p.display_name || p.handle)}</h1>
         <div class="muted">@${esc(p.handle)} · joined ${fmtDate(p.created_at)}</div>
       </div>
-      <div class="profile__acts">${mine ? `<a class="btn btn--ghost" href="#/settings">Customize profile</a>` : ''}</div>
+      <div class="profile__acts">${mine
+        ? `<a class="btn btn--ghost" href="#/settings">Customize profile</a>`
+        : `<button class="btn btn--gold" data-follow aria-pressed="false">Follow</button>`}</div>
     </div>
     <div class="wrap profile__info">
       ${p.bio ? `<div class="md profile__bio">${markdown(p.bio)}</div>` : ''}
       ${links.length ? `<ul class="profile__links">${links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener nofollow ugc me">↗ ${esc(l.label || hostOf(l.url))}</a></li>`).join('')}</ul>` : ''}
-      <div class="profile__stats"><span><b data-stat="entries">–</b> contributions</span><span><b data-stat="likes">–</b> likes received</span></div>
+      <div class="profile__stats"><span><b data-stat="entries">–</b> contributions</span><span><b data-stat="likes">–</b> likes received</span>
+        <span><b data-stat="followers">–</b> followers</span><span><b data-stat="following">–</b> following</span></div>
     </div>
     <div class="wrap profile__pinned" hidden></div>
     <nav class="wrap tabs" role="tablist">
@@ -65,6 +74,41 @@ export async function profilePage(root, { params, query }) {
       el.querySelector('[data-stat="likes"]').textContent = data.reduce((s, e) => s + e.like_count, 0);
     })
     .catch(() => {});
+
+  // followers / following + Follow button
+  const drawCounts = () =>
+    followCounts(p.id)
+      .then(({ followers, following }) => {
+        el.querySelector('[data-stat="followers"]').textContent = followers;
+        el.querySelector('[data-stat="following"]').textContent = following;
+      })
+      .catch(() => {});
+  drawCounts();
+  const followBtn = el.querySelector('[data-follow]');
+  const drawFollow = (on) => {
+    followBtn.setAttribute('aria-pressed', on);
+    followBtn.textContent = on ? 'Following ✓' : 'Follow';
+    followBtn.classList.toggle('btn--gold', !on);
+    followBtn.classList.toggle('btn--ghost', on);
+  };
+  if (followBtn) {
+    isFollowing(p.id).then(drawFollow).catch(() => {});
+    followBtn.addEventListener('click', async () => {
+      if (!requireAuth()) return;
+      const on = followBtn.getAttribute('aria-pressed') !== 'true';
+      followBtn.disabled = true;
+      try {
+        await setFollow(p.id, on);
+        drawFollow(on);
+        toast(on ? `Following @${p.handle}. Their new entries appear under Following on the home page.` : `Unfollowed @${p.handle}`);
+        drawCounts();
+      } catch (err) {
+        toast(errMsg(err), 'error');
+      } finally {
+        followBtn.disabled = false;
+      }
+    });
+  }
 
   if (p.pinned_entry) {
     getEntry(p.pinned_entry)
@@ -88,6 +132,22 @@ export async function profilePage(root, { params, query }) {
       ${links.length ? `<h3 class="sec-title sec-title--xs">Links</h3><ul class="profile__links">${links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener nofollow ugc me">↗ ${esc(l.label || hostOf(l.url))}</a> <span class="muted">${esc(l.url)}</span></li>`).join('')}</ul>` : ''}
     </div>`;
     return;
+  }
+
+  if (tab === 'collections') {
+    body.innerHTML = loading();
+    try {
+      const cols = await listCollections(p.id);
+      body.innerHTML = cols.length
+        ? `<div class="grid grid--cols">${cols.map(collectionCard).join('')}</div>`
+        : emptyState(
+            mine ? 'Collections are public lists of entries, like “Beginner guides” or “Best tools”.' : `@${p.handle} has no collections yet.`,
+            mine ? ' Use the ＋ Collection button on any entry to start one.' : '',
+          );
+    } catch (e) {
+      body.innerHTML = errorState(e);
+    }
+    return () => (document.title = 'Abyss Archive');
   }
 
   if (tab === 'entries') {

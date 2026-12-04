@@ -23,6 +23,16 @@ create table if not exists public.profiles (
   created_at   timestamptz not null default now()
 );
 
+-- Admins can hide, delete and feature anything. Nobody can make themselves admin from the
+-- site (this column is not in the editable list at the bottom); set it in the SQL editor:
+--   update public.profiles set is_admin = true where handle = 'your_handle';
+alter table public.profiles add column if not exists is_admin boolean not null default false;
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select is_admin from public.profiles where id = auth.uid()), false);
+$$;
+
 -- Create a profile with a unique handle when someone signs up.
 create or replace function public.handle_new_user()
 returns trigger
@@ -89,6 +99,19 @@ create index if not exists entries_search_idx  on public.entries using gin (sear
 alter table public.entries add column if not exists images text[] not null default '{}';
 -- Lowercase text the site's search looks through (partial words match). Kept up to date by triggers below.
 alter table public.entries add column if not exists search_text text not null default '';
+-- Moderation and "featured" picks (only admins can change these).
+alter table public.entries add column if not exists hidden boolean not null default false;
+alter table public.entries add column if not exists featured_at timestamptz;
+-- "Mark as updated": when it was last marked, the version notes (newest first), and the
+-- time used for newest-first lists (creation, or the last time it was marked as updated).
+alter table public.entries add column if not exists bumped_at timestamptz;
+alter table public.entries add column if not exists changelog jsonb not null default '[]'::jsonb;
+alter table public.entries add column if not exists sort_at timestamptz not null default now();
+
+create index if not exists entries_sort_idx      on public.entries (sort_at desc);
+create index if not exists entries_comments_idx  on public.entries (comment_count desc, sort_at desc);
+create index if not exists entries_updated_idx   on public.entries (updated_at desc);
+create index if not exists entries_featured_idx  on public.entries (featured_at desc) where featured_at is not null;
 
 -- True when every element is an http(s) URL of sensible length.
 create or replace function public.all_http_urls(urls text[])
@@ -160,6 +183,36 @@ create table if not exists public.comments (
   created_at timestamptz not null default now()
 );
 create index if not exists comments_entry_idx on public.comments (entry_id, created_at);
+-- Replies (one level deep) and admin hiding.
+alter table public.comments add column if not exists parent_id uuid references public.comments (id) on delete cascade;
+alter table public.comments add column if not exists hidden boolean not null default false;
+create index if not exists comments_author_idx on public.comments (author_id, created_at desc);
+
+-- Replies attach to a comment on the same entry; a reply to a reply joins the same thread.
+create or replace function public.comments_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  p public.comments;
+  h boolean;
+begin
+  if tg_op = 'INSERT' then
+    new.created_at := now();
+    new.hidden := false;
+    if new.parent_id is not null then
+      select * into p from public.comments where id = new.parent_id;
+      if p.id is null or p.entry_id <> new.entry_id then
+        raise exception 'That comment no longer exists.';
+      end if;
+      new.parent_id := coalesce(p.parent_id, p.id);
+    end if;
+  else
+    -- only "hidden" may change, and only by an admin (see the grants below)
+    h := new.hidden;
+    new := old;
+    new.hidden := h;
+  end if;
+  return new;
+end $$;
 
 -- Counter triggers (security definer so they can update entries regardless of RLS).
 create or replace function public.bump_like_count()
@@ -213,6 +266,11 @@ begin
     new.comment_count := 0;
     new.created_at := now();
     new.updated_at := now();
+    new.sort_at := now();
+    new.hidden := false;
+    new.featured_at := null;
+    new.bumped_at := null;
+    new.changelog := '[]'::jsonb;
   elsif pg_trigger_depth() > 1 then
     -- counter update from bump_* triggers: leave counters as set, keep updated_at
     new.updated_at := old.updated_at;
@@ -222,7 +280,17 @@ begin
     new.like_count := old.like_count;
     new.comment_count := old.comment_count;
     new.created_at := old.created_at;
-    new.updated_at := now();
+    -- only admins hide or feature
+    if not public.is_admin() then
+      new.hidden := old.hidden;
+      new.featured_at := old.featured_at;
+    end if;
+    -- "mark as updated" fields change only through mark_entry_updated()
+    if coalesce(current_setting('app.bump', true), '') <> 'on' then
+      new.bumped_at := old.bumped_at;
+      new.sort_at := old.sort_at;
+      new.changelog := old.changelog;
+    end if;
   end if;
   new.tags := coalesce((
     select array_agg(distinct t) from (
@@ -245,6 +313,17 @@ begin
     setweight(to_tsvector('simple', coalesce(new.title, '')), 'A') ||
     setweight(to_tsvector('simple', array_to_string(new.tags, ' ')), 'B') ||
     setweight(to_tsvector('simple', coalesce(new.description, '')), 'C');
+  -- The edit date moves only when the content itself changes (or it is marked as updated),
+  -- not when an admin hides or features it.
+  if tg_op = 'UPDATE' then
+    if (new.title, new.url, new.description, new.category, new.tags, new.images)
+       is distinct from (old.title, old.url, old.description, old.category, old.tags, old.images)
+       or new.bumped_at is distinct from old.bumped_at then
+      new.updated_at := now();
+    else
+      new.updated_at := old.updated_at;
+    end if;
+  end if;
   return new;
 end $$;
 
@@ -279,6 +358,239 @@ drop trigger if exists comments_count on public.comments;
 create trigger comments_count after insert or delete on public.comments
   for each row execute function public.bump_comment_count();
 
+drop trigger if exists comments_guard on public.comments;
+create trigger comments_guard before insert or update on public.comments
+  for each row execute function public.comments_guard();
+
+-- Newest-first order uses sort_at: set it for entries made before it existed.
+alter table public.entries disable trigger entries_guard;
+update public.entries set sort_at = coalesce(bumped_at, created_at)
+  where sort_at is distinct from coalesce(bumped_at, created_at);
+alter table public.entries enable trigger entries_guard;
+
+-- ---------------------------------------------------------------------
+-- Mark an entry as updated (documents, guides and files): it moves back to the top of
+-- newest-first lists, shows an "Updated" label, and the note is added to its version notes.
+-- ---------------------------------------------------------------------
+create or replace function public.mark_entry_updated(entry uuid, note text default '')
+returns void language plpgsql security definer set search_path = public as $$
+declare e public.entries;
+begin
+  select * into e from public.entries where id = entry;
+  if e.id is null or not (e.author_id = auth.uid() or public.is_admin()) then
+    raise exception 'Only the author can mark this entry as updated.';
+  end if;
+  if e.category not in ('doc', 'guide', 'file') then
+    raise exception 'Only documents, guides and files can be marked as updated.';
+  end if;
+  if char_length(btrim(coalesce(note, ''))) > 300 then
+    raise exception 'Keep the update note under 300 characters.';
+  end if;
+  if e.bumped_at > now() - interval '1 hour' and not public.is_admin() then
+    raise exception 'This entry was marked as updated less than an hour ago. Try again later.';
+  end if;
+  perform set_config('app.bump', 'on', true);
+  update public.entries
+     set bumped_at = now(),
+         sort_at = now(),
+         changelog = (
+           select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+             select x from jsonb_array_elements(
+               jsonb_build_array(jsonb_build_object('at', now(), 'note', btrim(coalesce(note, '')))) || e.changelog
+             ) with ordinality as t(x, n) order by n limit 50
+           ) s)
+   where id = entry;
+  perform set_config('app.bump', 'off', true);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Rate limits: stop spam floods and protect the free quota. Admins are exempt.
+-- Arguments: the column holding the poster, the most allowed per 24 hours, and a name for the message.
+-- ---------------------------------------------------------------------
+create or replace function public.rate_limit()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  who uuid := (to_jsonb(new) ->> tg_argv[0])::uuid;
+  lim int := tg_argv[1]::int;
+  n int;
+begin
+  if public.is_admin() then return new; end if;
+  execute format('select count(*) from %I.%I where %I = $1 and created_at > now() - interval ''1 day''',
+                 tg_table_schema, tg_table_name, tg_argv[0])
+    into n using who;
+  if n >= lim then
+    raise exception 'Daily limit reached: you can add up to % % per day. Please try again tomorrow.', lim, tg_argv[2];
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists entries_rate_limit on public.entries;
+create trigger entries_rate_limit before insert on public.entries
+  for each row execute function public.rate_limit('author_id', '20', 'entries');
+drop trigger if exists comments_rate_limit on public.comments;
+create trigger comments_rate_limit before insert on public.comments
+  for each row execute function public.rate_limit('author_id', '50', 'comments');
+
+-- ---------------------------------------------------------------------
+-- Follows
+-- ---------------------------------------------------------------------
+create table if not exists public.follows (
+  follower_id uuid not null references public.profiles (id) on delete cascade,
+  followee_id uuid not null references public.profiles (id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (follower_id, followee_id),
+  check (follower_id <> followee_id)
+);
+create index if not exists follows_followee_idx on public.follows (followee_id);
+
+drop trigger if exists follows_rate_limit on public.follows;
+create trigger follows_rate_limit before insert on public.follows
+  for each row execute function public.rate_limit('follower_id', '200', 'follows');
+
+-- ---------------------------------------------------------------------
+-- Collections: named public lists of entries.
+-- ---------------------------------------------------------------------
+create table if not exists public.collections (
+  id          uuid primary key default gen_random_uuid(),
+  owner_id    uuid not null references public.profiles (id) on delete cascade,
+  title       text not null check (char_length(btrim(title)) between 1 and 80),
+  description text not null default '' check (char_length(description) <= 600),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists collections_owner_idx on public.collections (owner_id, updated_at desc);
+
+create table if not exists public.collection_items (
+  collection_id uuid not null references public.collections (id) on delete cascade,
+  entry_id      uuid not null references public.entries (id) on delete cascade,
+  added_at      timestamptz not null default now(),
+  primary key (collection_id, entry_id)
+);
+create index if not exists collection_items_entry_idx on public.collection_items (entry_id);
+
+create or replace function public.collections_guard()
+returns trigger language plpgsql as $$
+begin
+  if tg_op = 'INSERT' then
+    new.created_at := now();
+  else
+    new.owner_id := old.owner_id;
+    new.created_at := old.created_at;
+  end if;
+  new.title := btrim(new.title);
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists collections_guard on public.collections;
+create trigger collections_guard before insert or update on public.collections
+  for each row execute function public.collections_guard();
+drop trigger if exists collections_rate_limit on public.collections;
+create trigger collections_rate_limit before insert on public.collections
+  for each row execute function public.rate_limit('owner_id', '20', 'collections');
+
+-- At most 200 entries per collection; adding one counts as an update of the collection.
+create or replace function public.collection_items_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if (select count(*) from public.collection_items where collection_id = new.collection_id) >= 200 then
+      raise exception 'A collection can hold up to 200 entries.';
+    end if;
+    new.added_at := now();
+  end if;
+  update public.collections set updated_at = now() where id = coalesce(new.collection_id, old.collection_id);
+  return coalesce(new, old);
+end $$;
+drop trigger if exists collection_items_guard on public.collection_items;
+create trigger collection_items_guard before insert or delete on public.collection_items
+  for each row execute function public.collection_items_guard();
+
+-- ---------------------------------------------------------------------
+-- Notifications: replies, @mentions, likes, comments on your entries, new followers.
+-- Written only by the triggers below; each user reads and clears their own.
+-- ---------------------------------------------------------------------
+create table if not exists public.notifications (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  actor_id   uuid references public.profiles (id) on delete cascade,
+  kind       text not null check (kind in ('like', 'comment', 'reply', 'mention', 'follow')),
+  entry_id   uuid references public.entries (id) on delete cascade,
+  comment_id uuid references public.comments (id) on delete cascade,
+  read_at    timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists notifications_user_idx on public.notifications (user_id, created_at desc);
+
+create or replace function public.notify(target uuid, actor uuid, k text, e uuid, c uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if target is null or target = actor then return; end if;
+  -- one unread notice per person, kind and entry (liking and unliking again doesn't pile up)
+  delete from public.notifications
+   where user_id = target and actor_id = actor and kind = k
+     and entry_id is not distinct from e and read_at is null and k in ('like', 'follow');
+  insert into public.notifications (user_id, actor_id, kind, entry_id, comment_id) values (target, actor, k, e, c);
+  -- keep the table small on the free plan
+  delete from public.notifications where user_id = target and created_at < now() - interval '60 days';
+end $$;
+
+create or replace function public.notify_like()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  perform public.notify((select author_id from public.entries where id = new.entry_id), new.user_id, 'like', new.entry_id, null);
+  return null;
+end $$;
+drop trigger if exists likes_notify on public.likes;
+create trigger likes_notify after insert on public.likes
+  for each row execute function public.notify_like();
+
+create or replace function public.notify_follow()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  perform public.notify(new.followee_id, new.follower_id, 'follow', null, null);
+  return null;
+end $$;
+drop trigger if exists follows_notify on public.follows;
+create trigger follows_notify after insert on public.follows
+  for each row execute function public.notify_follow();
+
+-- A comment notifies the person replied to, the entry's author, and anyone @mentioned (once each).
+create or replace function public.notify_comment()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  done uuid[] := array[new.author_id];
+  parent_author uuid;
+  entry_author uuid;
+  m record;
+begin
+  if new.parent_id is not null then
+    select author_id into parent_author from public.comments where id = new.parent_id;
+    if not parent_author = any(done) then
+      perform public.notify(parent_author, new.author_id, 'reply', new.entry_id, new.id);
+      done := done || parent_author;
+    end if;
+  end if;
+  select author_id into entry_author from public.entries where id = new.entry_id;
+  if not entry_author = any(done) then
+    perform public.notify(entry_author, new.author_id, 'comment', new.entry_id, new.id);
+    done := done || entry_author;
+  end if;
+  for m in
+    select distinct p.id from public.profiles p
+     where p.handle in (select lower(x[1]) from regexp_matches(new.body, '@([A-Za-z0-9_]{3,24})', 'g') as x)
+     limit 10
+  loop
+    if not m.id = any(done) then
+      perform public.notify(m.id, new.author_id, 'mention', new.entry_id, new.id);
+      done := done || m.id;
+    end if;
+  end loop;
+  return null;
+end $$;
+drop trigger if exists comments_notify on public.comments;
+create trigger comments_notify after insert on public.comments
+  for each row execute function public.notify_comment();
+
 -- ---------------------------------------------------------------------
 -- Popular tags helper (used by the Browse sidebar).
 -- ---------------------------------------------------------------------
@@ -287,6 +599,7 @@ returns table (tag text, uses bigint)
 language sql stable as $$
   select t as tag, count(*) as uses
   from public.entries, unnest(tags) as t
+  where not hidden
   group by t
   order by uses desc, t
   limit least(max_tags, 100);
@@ -311,11 +624,13 @@ drop policy if exists "entries readable"    on public.entries;
 drop policy if exists "entries self insert" on public.entries;
 drop policy if exists "entries self update" on public.entries;
 drop policy if exists "entries self delete" on public.entries;
-create policy "entries readable"    on public.entries for select using (true);
+-- Hidden entries are visible only to their author and admins. Admins can edit and delete anything.
+create policy "entries readable"    on public.entries for select
+  using (not hidden or auth.uid() = author_id or public.is_admin());
 create policy "entries self insert" on public.entries for insert with check (auth.uid() = author_id);
 create policy "entries self update" on public.entries for update
-  using (auth.uid() = author_id) with check (auth.uid() = author_id);
-create policy "entries self delete" on public.entries for delete using (auth.uid() = author_id);
+  using (auth.uid() = author_id or public.is_admin()) with check (auth.uid() = author_id or public.is_admin());
+create policy "entries self delete" on public.entries for delete using (auth.uid() = author_id or public.is_admin());
 
 drop policy if exists "likes readable"    on public.likes;
 drop policy if exists "likes self insert" on public.likes;
@@ -334,9 +649,51 @@ create policy "bookmarks self delete" on public.bookmarks for delete using (auth
 drop policy if exists "comments readable"    on public.comments;
 drop policy if exists "comments self insert" on public.comments;
 drop policy if exists "comments self delete" on public.comments;
-create policy "comments readable"    on public.comments for select using (true);
+drop policy if exists "comments admin hide"  on public.comments;
+create policy "comments readable"    on public.comments for select
+  using (not hidden or auth.uid() = author_id or public.is_admin());
 create policy "comments self insert" on public.comments for insert with check (auth.uid() = author_id);
-create policy "comments self delete" on public.comments for delete using (auth.uid() = author_id);
+create policy "comments self delete" on public.comments for delete using (auth.uid() = author_id or public.is_admin());
+create policy "comments admin hide"  on public.comments for update using (public.is_admin()) with check (public.is_admin());
+
+alter table public.follows          enable row level security;
+alter table public.collections      enable row level security;
+alter table public.collection_items enable row level security;
+alter table public.notifications    enable row level security;
+
+drop policy if exists "follows readable"    on public.follows;
+drop policy if exists "follows self insert" on public.follows;
+drop policy if exists "follows self delete" on public.follows;
+create policy "follows readable"    on public.follows for select using (true);
+create policy "follows self insert" on public.follows for insert with check (auth.uid() = follower_id);
+create policy "follows self delete" on public.follows for delete using (auth.uid() = follower_id);
+
+drop policy if exists "collections readable"     on public.collections;
+drop policy if exists "collections owner insert" on public.collections;
+drop policy if exists "collections owner update" on public.collections;
+drop policy if exists "collections owner delete" on public.collections;
+create policy "collections readable"     on public.collections for select using (true);
+create policy "collections owner insert" on public.collections for insert with check (auth.uid() = owner_id);
+create policy "collections owner update" on public.collections for update
+  using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+create policy "collections owner delete" on public.collections for delete using (auth.uid() = owner_id or public.is_admin());
+
+drop policy if exists "collection items readable"     on public.collection_items;
+drop policy if exists "collection items owner insert" on public.collection_items;
+drop policy if exists "collection items owner delete" on public.collection_items;
+create policy "collection items readable" on public.collection_items for select using (true);
+create policy "collection items owner insert" on public.collection_items for insert
+  with check (exists (select 1 from public.collections c where c.id = collection_id and c.owner_id = auth.uid()));
+create policy "collection items owner delete" on public.collection_items for delete
+  using (exists (select 1 from public.collections c where c.id = collection_id and c.owner_id = auth.uid()));
+
+drop policy if exists "notifications own read"   on public.notifications;
+drop policy if exists "notifications own update" on public.notifications;
+drop policy if exists "notifications own delete" on public.notifications;
+create policy "notifications own read"   on public.notifications for select using (auth.uid() = user_id);
+create policy "notifications own update" on public.notifications for update
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "notifications own delete" on public.notifications for delete using (auth.uid() = user_id);
 
 -- ---------------------------------------------------------------------
 -- Table access for the website's API keys. Newer Supabase projects don't grant
@@ -351,6 +708,19 @@ grant insert, update, delete on public.entries to authenticated;
 grant insert, delete on public.likes, public.comments to authenticated;
 grant select, insert, delete on public.bookmarks to authenticated;
 grant execute on function public.popular_tags(int) to anon, authenticated;
+grant update (hidden) on public.comments to authenticated;  -- admins only, by the policy above
+
+revoke all on public.follows, public.collections, public.collection_items, public.notifications from anon, authenticated;
+grant select on public.follows, public.collections, public.collection_items to anon, authenticated;
+grant insert, delete on public.follows, public.collection_items to authenticated;
+grant insert, update, delete on public.collections to authenticated;
+grant select, delete on public.notifications to authenticated;
+grant update (read_at) on public.notifications to authenticated;
+
+-- Functions the site may call directly; the trigger helpers are not callable from outside.
+revoke execute on function public.mark_entry_updated(uuid, text) from public, anon;
+grant execute on function public.mark_entry_updated(uuid, text) to authenticated;
+revoke execute on function public.notify(uuid, uuid, text, uuid, uuid) from public, anon, authenticated;
 
 -- Profiles: only these columns can be edited (not id or created_at).
 grant update (handle, display_name, bio, avatar_url, banner_url, accent, theme, links, pinned_entry)

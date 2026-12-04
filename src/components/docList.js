@@ -2,7 +2,7 @@
 // original Duet Night Abyss news list: tabs with a sliding ink, then rows of
 // type · title · date that tint gold and slide right on hover.
 import { html, esc } from '../lib/dom.js';
-import { catById, entryTitle, listEntries } from '../lib/api.js';
+import { catById, entryTitle, wasUpdated, listEntries } from '../lib/api.js';
 import { href } from '../lib/router.js';
 import { loading, errorState } from '../lib/ui.js';
 
@@ -16,8 +16,8 @@ const ROWS = 5;
 
 const row = (e, i) => `<li style="--d:${i * 60}ms"><a class="doclist__row" href="#/e/${e.id}">
     <span class="doclist__type">${esc(catById(e.category).label)}</span>
-    <span class="doclist__title">${esc(entryTitle(e))}</span>
-    <time datetime="${esc(e.created_at)}">${esc(String(e.created_at).slice(0, 10))}</time>
+    <span class="doclist__title">${esc(entryTitle(e))}${wasUpdated(e) ? ' <span class="flag flag--updated">Updated</span>' : ''}</span>
+    <time datetime="${esc(e.sort_at || e.created_at)}">${esc(String(e.sort_at || e.created_at).slice(0, 10))}</time>
   </a></li>`;
 
 export function docList() {

@@ -1,11 +1,18 @@
 // Entry card + feed grid with like/bookmark toggles.
 import { esc, plain, $$ } from '../lib/dom.js';
-import { catById, entryTitle, myMarks, setLike, setBookmark } from '../lib/api.js';
+import { catById, entryTitle, wasUpdated, myMarks, setLike, setBookmark } from '../lib/api.js';
 import { auth, requireAuth } from '../lib/auth.js';
 import { href } from '../lib/router.js';
 import { timeAgo, hostOf, favicon, toast, errMsg } from '../lib/ui.js';
 import { avatar } from './avatar.js';
 import { webp } from '../lib/images.js';
+import { linkStatus, brokenNote } from '../lib/linkStatus.js';
+
+/** Small labels: hidden (admin/author only), featured, marked as updated. */
+export const entryFlags = (e) =>
+  (e.hidden ? '<span class="flag flag--hidden" title="Only the author and admins can see this entry">Hidden</span>' : '') +
+  (e.featured_at ? '<span class="flag flag--featured">★ Featured</span>' : '') +
+  (wasUpdated(e) ? `<span class="flag flag--updated" title="Marked as updated ${esc(timeAgo(e.bumped_at))}">Updated</span>` : '');
 
 export function entryCard(e) {
   const c = catById(e.category);
@@ -29,19 +36,20 @@ export function entryCard(e) {
       }</div>`
     : '';
   return `
-  <article class="card ${imgs.length ? 'card--img' : ''}" data-id="${e.id}" data-cat="${e.category}">
+  <article class="card ${imgs.length ? 'card--img' : ''} ${e.hidden ? 'card--hidden' : ''}" data-id="${e.id}" data-cat="${e.category}">
     <a class="card__link" href="#/e/${e.id}" aria-label="${esc(entryTitle(e))}"></a>
     ${cover}
     <header class="card__head">
       <span class="chip chip--${e.category}">${c.icon} ${c.label}</span>
       ${host}
     </header>
+    <div class="card__flags">${entryFlags(e)}</div>
     <h3 class="card__title ${e.title ? '' : 'is-untitled'}">${esc(entryTitle(e))}</h3>
     ${desc ? `<p class="card__desc">${esc(desc)}${e.description.length > 180 ? '…' : ''}</p>` : ''}
     ${e.tags?.length ? `<div class="tags">${e.tags.map((t) => `<a class="tag" href="${href('/browse', { tag: t })}">#${esc(t)}</a>`).join('')}</div>` : ''}
     <footer class="card__foot">
       <a class="card__author" href="#/u/${esc(a.handle)}">${avatar(a, 22)}<span>${esc(a.display_name || a.handle || 'unknown')}</span></a>
-      <span class="card__time" title="${esc(e.created_at)}">${timeAgo(e.created_at)}</span>
+      <span class="card__time" title="${esc(e.sort_at || e.created_at)}">${timeAgo(e.sort_at || e.created_at)}</span>
       <span class="card__acts">
         <button class="act act--like" data-act="like" aria-pressed="false" title="Like"><span class="act__ico">♥</span><span class="act__n">${e.like_count}</span></button>
         <a class="act" href="#/e/${e.id}?c=1" title="Comments"><span class="act__ico">💬</span><span class="act__n">${e.comment_count}</span></a>
@@ -60,7 +68,21 @@ export async function renderGrid(grid, entries, { append = false } = {}) {
     grid.dataset.wired = '1';
     grid.addEventListener('click', onActClick);
   }
+  flagBroken(grid, entries.map((e) => e.id));
   await applyMarks(grid, entries.map((e) => e.id));
+}
+
+/** Add a "may be broken" flag to cards whose link or images failed the last scheduled check. */
+export async function flagBroken(root, ids) {
+  const { broken } = await linkStatus();
+  ids.forEach((id) => {
+    const note = brokenNote(broken[id]);
+    if (!note) return;
+    $$(`[data-id="${id}"] .card__flags`, root).forEach((box) => {
+      if (box.querySelector('.flag--broken')) return;
+      box.insertAdjacentHTML('beforeend', `<span class="flag flag--broken" title="When last checked, ${esc(note)}.">⚠ Link may be broken</span>`);
+    });
+  });
 }
 
 export async function applyMarks(root, ids) {

@@ -1,6 +1,7 @@
 import './styles/base.css';
 import './styles/app.css';
-import { $, A, esc } from './lib/dom.js';
+import './styles/community.css';
+import { $, A, BASE, esc } from './lib/dom.js';
 import { configured } from './lib/supabase.js';
 import { auth, initAuth, onAuthChange, signOut, takeAfterLogin } from './lib/auth.js';
 import { route, startRouter } from './lib/router.js';
@@ -13,6 +14,15 @@ import { submitPage } from './pages/submit.js';
 import { profilePage } from './pages/profile.js';
 import { settingsPage } from './pages/settings.js';
 import { loginPage } from './pages/login.js';
+import { collectionPage } from './pages/collection.js';
+import { bell } from './components/bell.js';
+
+// Share links look like /GromLink/e/<id>/ (a preview page for Discord, X, …).
+// Opened in the app itself (dev server, or before the preview page exists), turn them into the app route.
+{
+  const m = location.pathname.slice(BASE.length - 1).match(/^\/e\/([0-9a-f-]{36})\/?$/i);
+  if (m && !location.hash) history.replaceState(null, '', `${BASE}#/e/${m[1]}`);
+}
 
 const NAV = [
   { path: '/', label: 'Home', sub: 'Home' },
@@ -78,10 +88,22 @@ function buildNav() {
   addEventListener('scroll', () => nav.classList.toggle('is-solid', scrollY > 30), { passive: true });
 }
 
+let theBell = null;
+
 function drawUser() {
   const box = $('.nav__user');
   if (!configured) return (box.innerHTML = '');
-  if (!auth.user) return (box.innerHTML = `<a class="btn btn--ghost btn--sm" href="#/login">Sign in</a>`);
+  if (!auth.user) {
+    theBell?.remove();
+    return (box.innerHTML = `<a class="btn btn--ghost btn--sm" href="#/login">Sign in</a>`);
+  }
+  drawMenu(box);
+  // one bell for the whole visit, placed just before the avatar button
+  theBell ??= bell();
+  box.parentElement.insertBefore(theBell, box);
+}
+
+function drawMenu(box) {
   const p = auth.profile || { handle: '', display_name: auth.user.email };
   box.innerHTML = `
     <button class="nav__me" aria-haspopup="menu">${avatar(p, 32)}</button>
@@ -89,6 +111,7 @@ function drawUser() {
       <div class="menu__who"><b>${esc(p.display_name || p.handle)}</b><span class="muted">@${esc(p.handle)}</span></div>
       <a role="menuitem" href="#/u/${esc(p.handle)}">My profile & contributions</a>
       <a role="menuitem" href="#/u/${esc(p.handle)}?tab=saved">Bookmarks</a>
+      <a role="menuitem" href="#/u/${esc(p.handle)}?tab=collections">Collections</a>
       <a role="menuitem" href="#/submit">Share an entry</a>
       <a role="menuitem" href="#/settings">Customize profile</a>
       <button role="menuitem" data-signout>Sign out</button>
@@ -141,6 +164,7 @@ async function boot() {
   route('/e/:id/edit', submitPage);
   route('/e/:id', entryPage);
   route('/u/:handle', profilePage);
+  route('/c/:id', collectionPage);
   route('/settings', settingsPage);
   route('/login', loginPage);
 

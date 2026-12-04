@@ -76,7 +76,23 @@ Without `.env.local` the site still runs as a read-only preview with a banner.
 2. **Settings → Pages → Source: GitHub Actions** (already used by `.github/workflows/deploy.yml`).
 3. Push to `main`. The workflow builds with those variables and publishes the site.
 
+The workflow also runs **every hour**. Each run runs `scripts/prerender.mjs`, which:
+- makes a small preview page for every entry (`…/GromLink/e/<id>/`), so share links pasted into Discord, X or Reddit show the title, description and first image;
+- checks entry links and images (each entry about once a day) and saves the results, which add the **⚠ Link may be broken** flag to cards.
+
+GitHub pauses scheduled workflows after 60 days with no commits. If that happens, open **Actions → Deploy to GitHub Pages → Enable workflow**.
+
 The anon key is designed to be public. The rules in `schema.sql` make sure people can only change their own entries, comments, likes, bookmarks and profile.
 
-## Moderation
-There is no admin UI. To remove something, open **Table Editor** in Supabase and delete the row (entries, comments or profiles). Deleting a user under **Authentication → Users** removes their profile and everything they posted.
+## Moderation (admin)
+Make your own account an admin: sign in on the site once, then run this in the **SQL Editor** (use your handle, without the @):
+
+```sql
+update public.profiles set is_admin = true where handle = 'your_handle';
+```
+
+Admins see extra buttons on every entry (**Feature on home**, **Hide**, **Delete**) and on every comment (**Hide**, **Delete**). Hidden posts stay visible only to their author and admins. Featured entries are pinned at the top of the home page. Admins also skip the daily limits.
+
+Daily limits per user (in `schema.sql`, function `rate_limit`): 20 entries, 50 comments, 200 follows and 20 new collections per 24 hours.
+
+To remove a user completely, delete them under **Authentication → Users**. This removes their profile and everything they posted.
