@@ -162,16 +162,18 @@ alter table public.entries add constraint entries_title_check
 alter table public.entries add constraint entries_url_check
   check (url = '' or (url ~* '^https?://[^\s]+$' and char_length(url) <= 1000));
 alter table public.entries add constraint entries_category_check
-  check (category in ('link', 'file', 'repo', 'doc', 'guide', 'tool', 'image', 'poll', 'other'));
+  check (category in ('link', 'file', 'repo', 'doc', 'guide', 'tool', 'image', 'poll', 'feed', 'other'));
 alter table public.entries add constraint entries_images_check
   check (cardinality(images) <= 20 and public.all_http_urls(images));
 alter table public.entries add constraint entries_captions_check
   check (cardinality(image_captions) <= cardinality(images));
 -- Every entry needs a link or images, except documents and guides, which can be
 -- written entirely in the description (it must then not be empty), and polls.
+-- Feeds always need their link: the feed's address.
 alter table public.entries add constraint entries_link_or_images
-  check (url <> '' or cardinality(images) > 0 or category = 'poll'
-         or (category in ('doc', 'guide') and char_length(btrim(description)) > 0));
+  check ((url <> '' or cardinality(images) > 0 or category = 'poll'
+          or (category in ('doc', 'guide') and char_length(btrim(description)) > 0))
+         and (category <> 'feed' or url <> ''));
 -- Polls have 2-10 answers; other entries have none.
 alter table public.entries add constraint entries_poll_check
   check (case when category = 'poll' then cardinality(poll_options) between 2 and 10 and public.poll_options_ok(poll_options)
@@ -286,6 +288,7 @@ returns text language sql stable security definer set search_path = public as $$
       when 'guide' then 'guide tutorial walkthrough'
       when 'tool'  then 'tool app utility'
       when 'image' then 'image images picture gallery art'
+      when 'feed'  then 'feed feeds rss atom news updates'
       when 'poll'  then 'poll polls vote survey question'
       else 'other' end,
     (select concat_ws(' ', p.handle, p.display_name) from public.profiles p where p.id = e.author_id)

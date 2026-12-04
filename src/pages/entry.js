@@ -20,9 +20,11 @@ import { linkStatus, brokenNote, siteInfo } from '../lib/linkStatus.js';
 import { isSiteEntry, siteCard, siteStrip } from '../components/sitePanel.js';
 import { downloadButton, downloadInfo, linkState, releaseFileInfo, parseReleaseLink } from '../components/downloadBox.js';
 import { shareUrl, copyText, shareTargets } from '../lib/share.js';
+import { feedPanel } from '../components/feedPanel.js';
+import { feedData } from '../lib/feeds.js';
 import { fmtDate, timeAgo, hostOf, favicon, toast, errMsg, confirmDialog, promptDialog, loading, emptyState, errorState } from '../lib/ui.js';
 
-const VISIT = { link: 'Visit website', file: 'Go to download', repo: 'Open repository', doc: 'Open document', guide: 'Read guide', tool: 'Open tool', image: 'Open source', poll: 'Open link', other: 'Open link' };
+const VISIT = { link: 'Visit website', file: 'Go to download', repo: 'Open repository', doc: 'Open document', guide: 'Read guide', tool: 'Open tool', image: 'Open source', poll: 'Open link', feed: 'Open feed', other: 'Open link' };
 const UPDATABLE = ['doc', 'guide', 'file'];
 const TOC_TYPES = ['doc', 'guide'];
 // Re-run the current route (with its cleanup) to show changed data.
@@ -94,9 +96,10 @@ export async function entryPage(root, { params, query }) {
           <button class="btn btn--danger btn--sm" data-del>Delete</button>
           ${admin && !mine ? '<span class="muted entry__admin-note">Admin tools</span>' : ''}
         </div>` : ''}
+        ${e.category === 'feed' ? '<div class="feed-slot"></div>' : ''}
         <div class="gh-slot"></div>
         <details class="toc" hidden open><summary>Contents</summary><ol></ol></details>
-        ${e.description ? `<div class="md entry__desc">${markdown(e.description)}</div>` : e.category === 'poll' ? '' : `<p class="muted">No description.</p>`}
+        ${e.description ? `<div class="md entry__desc">${markdown(e.description)}</div>` : ['poll', 'feed'].includes(e.category) ? '' : `<p class="muted">No description.</p>`}
         ${e.tags.length ? `<div class="tags">${e.tags.map((t) => `<a class="tag" href="${href('/browse', { tag: t })}">#${esc(t)}</a>`).join('')}</div>` : ''}
         <div class="releases-slot"></div>
       </article>
@@ -143,6 +146,19 @@ export async function entryPage(root, { params, query }) {
     if (query.i) setTimeout(() => g.openAt(+query.i - 1), 50);
   }
   if (e.category === 'poll' && e.poll_options?.length) el.querySelector('.poll-slot').append(pollBox(e));
+  // feeds: the newest posts from the hourly reader; the visit button then goes to the site, not the XML
+  if (e.category === 'feed') {
+    feedData(e.id).then((d) => {
+      el.querySelector('.feed-slot').replaceChildren(feedPanel(e, d));
+      const site = d?.url === e.url && /^https?:\/\//i.test(d.site_url || '') ? d.site_url : '';
+      const btn = el.querySelector('.entry__actions .btn-visit');
+      if (site && btn) {
+        btn.href = site;
+        btn.title = site;
+        btn.innerHTML = `<span>Visit site ↗</span><small>${esc(hostOf(site))}</small>`;
+      }
+    });
+  }
 
   el.querySelector('.entry__actions').addEventListener('click', onActClick);
   applyMarks(el, [e.id]);

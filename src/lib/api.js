@@ -12,6 +12,7 @@ export const CATEGORIES = [
   { id: 'tool', label: 'Tool', icon: '🛠', hint: 'An app, calculator, planner or utility' },
   { id: 'image', label: 'Images', icon: '🖼', hint: 'Screenshots, art or a gallery from image links' },
   { id: 'poll', label: 'Poll', icon: '🗳', hint: 'Ask the community a question and let people vote' },
+  { id: 'feed', label: 'Feed', icon: '📡', hint: 'An RSS or Atom feed: its newest posts, updated every hour' },
   { id: 'other', label: 'Other', icon: '✦', hint: 'Anything else worth sharing' },
 ];
 export const catById = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES.at(-1);

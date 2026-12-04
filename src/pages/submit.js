@@ -66,7 +66,7 @@ export async function submitPage(root, { params }) {
           <input class="input" name="url" type="url" maxlength="1000" placeholder="https://…" value="${esc(entry.url)}">
           <button type="button" class="btn btn--ghost" data-gh hidden>Fill from GitHub</button>
         </div>
-        <small class="field__hint">Files must be hosted elsewhere (Google Drive, Mega, GitHub Releases, Nexus…). Paste the page or download link.</small>
+        <small class="field__hint" data-url-hint>Files must be hosted elsewhere (Google Drive, Mega, GitHub Releases, Nexus…). Paste the page or download link.</small>
       </label>
 
       <div class="field">
@@ -113,8 +113,12 @@ export async function submitPage(root, { params }) {
   // Documents and guides can be written in the description alone; others need a link or images.
   const TEXT_ONLY = ['doc', 'guide'];
   const syncUrlReq = () => {
-    const has = pics.value.length > 0;
+    const feed = form.category.value === 'feed';
+    const has = pics.value.length > 0 && !feed; // a feed always needs its address
     const poll = form.category.value === 'poll';
+    el.querySelector('[data-url-hint]').textContent = feed
+      ? 'Paste the feed’s address (RSS, Atom or JSON Feed). A site’s home page works too if it advertises a feed. Its newest posts are read every hour; pictures show from their own addresses.'
+      : 'Files must be hosted elsewhere (Google Drive, Mega, GitHub Releases, Nexus…). Paste the page or download link.';
     const textOnly = TEXT_ONLY.includes(form.category.value);
     el.querySelector('[data-url-req]').hidden = has || textOnly || poll;
     const opt = el.querySelector('[data-url-opt]');
@@ -248,6 +252,8 @@ export async function submitPage(root, { params }) {
     }
     if (data.category === 'poll') {
       if (data.url && !/^https?:\/\/\S+\.\S+/i.test(data.url)) problems.push('Enter a full link starting with http:// or https://');
+    } else if (data.category === 'feed') {
+      if (!/^https?:\/\/\S+\.\S+/i.test(data.url)) problems.push('Enter the feed’s full address, starting with http:// or https://');
     } else if (!data.url && !data.images.length) {
       if (!TEXT_ONLY.includes(data.category)) problems.push('Add a link, at least one image, or both.');
       else if (!data.description.trim()) problems.push('Write the content in the description, or add a link or images.');
