@@ -16,7 +16,7 @@ export async function browsePage(root, { query }) {
       <p class="muted">Everything the community has shared.</p>
     </header>
     <form class="toolbar" role="search">
-      <input class="input toolbar__q" name="q" type="search" placeholder="Search titles, tags and descriptions…" value="${esc(f.q)}">
+      <input class="input toolbar__q" name="q" type="search" placeholder="Search titles, tags, links, authors…" value="${esc(f.q)}">
       <select class="input toolbar__sort" name="sort" aria-label="Sort">
         <option value="new" ${f.sort === 'new' ? 'selected' : ''}>Newest</option>
         <option value="popular" ${f.sort === 'popular' ? 'selected' : ''}>Most liked</option>
@@ -71,8 +71,10 @@ export async function browsePage(root, { query }) {
   async function load(append) {
     moreBtn.disabled = true;
     try {
-      const { data, count: total } = await listEntries({ ...f, page });
-      count.textContent = `${total} entr${total === 1 ? 'y' : 'ies'}${f.q ? ` matching “${f.q}”` : ''}`;
+      const { data, count: total, loose } = await listEntries({ ...f, page });
+      count.textContent = loose
+        ? `Nothing matched every word of “${f.q}”, so here ${total === 1 ? 'is 1 entry' : `are ${total} entries`} matching some of them`
+        : `${total} entr${total === 1 ? 'y' : 'ies'}${f.q ? ` matching “${f.q}”` : ''}`;
       if (!append && !data.length) {
         grid.innerHTML = emptyState('No entries match these filters.', ` <a class="link" href="#/browse">Reset filters</a>`);
       } else await renderGrid(grid, data, { append });

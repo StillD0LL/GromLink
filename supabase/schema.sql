@@ -87,6 +87,8 @@ create index if not exists entries_search_idx  on public.entries using gin (sear
 
 -- Upgrade older installs: image gallery column.
 alter table public.entries add column if not exists images text[] not null default '{}';
+-- Lowercase text the site's search looks through (partial words match). Kept up to date by triggers below.
+alter table public.entries add column if not exists search_text text not null default '';
 
 -- True when every element is an http(s) URL of sensible length.
 create or replace function public.all_http_urls(urls text[])
@@ -179,6 +181,24 @@ begin
   return null;
 end $$;
 
+-- Everything search should find for an entry: title, tags, description, link, words for its
+-- type, and the author's handle and display name. Lowercase, so matching ignores case.
+create or replace function public.entry_search_text(e public.entries)
+returns text language sql stable security definer set search_path = public as $$
+  select lower(concat_ws(' ',
+    e.title, array_to_string(e.tags, ' '), e.description, e.url,
+    case e.category
+      when 'link'  then 'website link site page'
+      when 'file'  then 'file download'
+      when 'repo'  then 'repository repo github gitlab code'
+      when 'guide' then 'guide tutorial walkthrough'
+      when 'tool'  then 'tool app utility'
+      when 'image' then 'image images picture gallery art'
+      else 'other' end,
+    (select concat_ws(' ', p.handle, p.display_name) from public.profiles p where p.id = e.author_id)
+  ));
+$$;
+
 -- Keep counters, author and timestamps out of the client's hands. Updates made by
 -- the counter triggers above (trigger depth > 1) keep their new counter values.
 create or replace function public.entries_guard()
@@ -216,6 +236,7 @@ begin
       group by trim(x)
     ) s
   ), '{}');
+  new.search_text := public.entry_search_text(new);
   new.search :=
     setweight(to_tsvector('simple', coalesce(new.title, '')), 'A') ||
     setweight(to_tsvector('simple', array_to_string(new.tags, ' ')), 'B') ||
@@ -226,6 +247,25 @@ end $$;
 drop trigger if exists entries_guard on public.entries;
 create trigger entries_guard before insert or update on public.entries
   for each row execute function public.entries_guard();
+
+-- When someone renames themselves, refresh the search text of their entries.
+create or replace function public.profile_names_changed()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.handle is distinct from old.handle or new.display_name is distinct from old.display_name then
+    update public.entries e set search_text = public.entry_search_text(e) where e.author_id = new.id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists profiles_names_changed on public.profiles;
+create trigger profiles_names_changed after update on public.profiles
+  for each row execute function public.profile_names_changed();
+
+-- Fill in search text for entries made before it existed (without touching their edit dates).
+alter table public.entries disable trigger entries_guard;
+update public.entries e set search_text = public.entry_search_text(e)
+  where e.search_text is distinct from public.entry_search_text(e);
+alter table public.entries enable trigger entries_guard;
 
 drop trigger if exists likes_count on public.likes;
 create trigger likes_count after insert or delete on public.likes

@@ -28,17 +28,47 @@ function check({ data, error, count }) {
 
 // ---------- entries ----------
 
-/** List entries. opts: { cat, tag, q, sort: 'new'|'popular', author, since, page } */
+/** Search words: lowercase, "#tag" counts as "tag", punctuation that would break the filter is dropped. */
+export function searchWords(q) {
+  return [...new Set(
+    String(q || '')
+      .toLowerCase()
+      .split(/\s+/)
+      .map((w) => w.replace(/^#+/, '').replace(/[^\p{L}\p{N}._\-'@+&/:]/gu, ''))
+      .filter(Boolean),
+  )].slice(0, 8);
+}
+// ilike pattern that matches the word anywhere. searchWords() has already removed % \ and ",
+// so the only wildcard a word can carry is _ (any one character), which only loosens a match.
+const anywhere = (w) => `%${w}%`;
+
+/**
+ * List entries. opts: { cat, tag, q, sort: 'new'|'popular', author, since, page }
+ * Search matches parts of words, in the title, tags, description, link, type and author.
+ * Entries containing every word come first; if there are none, entries containing any word
+ * are returned instead, with loose: true.
+ */
 export async function listEntries({ cat, tag, q, sort = 'new', author, since, page = 0, size = PAGE_SIZE } = {}) {
-  let query = sb.from('entries').select(ENTRY, { count: 'exact' });
-  if (cat) query = query.eq('category', cat);
-  if (tag) query = query.contains('tags', [tag.toLowerCase()]);
-  if (author) query = query.eq('author_id', author);
-  if (since) query = query.gte('created_at', since);
-  if (q) query = query.textSearch('search', q, { type: 'websearch', config: 'simple' });
-  if (sort === 'popular') query = query.order('like_count', { ascending: false });
-  query = query.order('created_at', { ascending: false }).range(page * size, page * size + size - 1);
-  return check(await query);
+  const words = searchWords(q);
+  const run = (mode) => {
+    let query = sb.from('entries').select(ENTRY, { count: 'exact' });
+    if (cat) query = query.eq('category', cat);
+    if (tag) query = query.contains('tags', [tag.toLowerCase()]);
+    if (author) query = query.eq('author_id', author);
+    if (since) query = query.gte('created_at', since);
+    if (mode === 'all') words.forEach((w) => (query = query.ilike('search_text', anywhere(w))));
+    if (mode === 'any') query = query.or(words.map((w) => `search_text.ilike."${anywhere(w)}"`).join(','));
+    if (sort === 'popular') query = query.order('like_count', { ascending: false });
+    return query.order('created_at', { ascending: false }).range(page * size, page * size + size - 1);
+  };
+  const first = await run(words.length ? 'all' : 'none');
+  // Database not updated yet (schema.sql not re-run): use the old whole-word search.
+  if (first.error && /search_text/.test(first.error.message || '')) {
+    return check(await run('none').textSearch('search', q, { type: 'websearch', config: 'simple' }));
+  }
+  const res = check(first);
+  if (words.length > 1 && res.count === 0) return { ...check(await run('any')), loose: true };
+  return res;
 }
 
 export async function getEntry(id) {
