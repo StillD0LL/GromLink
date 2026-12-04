@@ -51,11 +51,11 @@ export async function initAuth() {
 /** Where OAuth / magic links should send people back to (the site root on this host). */
 const redirectTo = () => `${location.origin}${BASE}`;
 
-export function signInWithGoogle() {
+/** Sign in (or sign up) with an OAuth provider: 'google' or 'discord'. */
+export function signInWith(provider) {
   sessionStorage.setItem('aa-after-login', location.hash.startsWith('#/login') ? '#/' : location.hash || '#/');
-  return sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirectTo() } });
+  return sb.auth.signInWithOAuth({ provider, options: { redirectTo: redirectTo(), ...(provider === 'discord' && { scopes: 'identify email' }) } });
 }
-
 export function signInWithEmail(email) {
   sessionStorage.setItem('aa-after-login', '#/');
   return sb.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo() } });

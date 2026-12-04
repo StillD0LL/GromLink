@@ -7,6 +7,7 @@ import { auth, initAuth, onAuthChange, signOut, takeAfterLogin } from './lib/aut
 import { route, startRouter } from './lib/router.js';
 import { avatar } from './components/avatar.js';
 import { webpFallback } from './lib/images.js';
+import { toast } from './lib/ui.js';
 import { homePage } from './pages/home.js';
 import { browsePage } from './pages/browse.js';
 import { entryPage } from './pages/entry.js';
@@ -141,8 +142,11 @@ async function boot() {
     preload([A('imgs/home/pc/bg.webp'), A('imgs/home/pc/slogan-en.webp'), A('imgs/icon/white-logo-en.png')]),
     initAuth(),
   ]);
-  // Drop the one-time ?code=… left by the Google / magic-link redirect.
-  if (/[?&](code|error)=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+  // Drop the one-time ?code=… left by the Google / Discord / magic-link redirect.
+  // A failed sign-in comes back with ?error_description=… (e.g. a Discord account without a verified email).
+  const authError = new URLSearchParams(location.search).get('error_description');
+  if (/[?&](code|error)=/.test(location.search)) history.replaceState(null, '', location.pathname + (authError ? '#/login' : location.hash));
+  if (authError) setTimeout(() => toast(`Sign-in failed: ${authError}`, 'error'), 1200);
 
   buildNav();
   buildFooter();

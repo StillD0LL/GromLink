@@ -44,8 +44,16 @@ declare
   candidate text;
   n int := 0;
 begin
-  base := lower(regexp_replace(split_part(coalesce(new.email, 'user'), '@', 1), '[^a-zA-Z0-9_]', '', 'g'));
-  if char_length(base) < 3 then base := base || 'user'; end if;
+  -- the provider's username when there is one, else the part of the email before @.
+  -- (Discord sign-ups carry custom_claims.global_name, and their username in full_name.)
+  base := lower(regexp_replace(coalesce(
+    case when new.raw_user_meta_data -> 'custom_claims' ? 'global_name' then nullif(new.raw_user_meta_data ->> 'full_name', '') end,
+    nullif(new.raw_user_meta_data ->> 'preferred_username', ''),
+    nullif(new.raw_user_meta_data ->> 'user_name', ''),
+    split_part(coalesce(new.email, ''), '@', 1)), '[^a-zA-Z0-9_]', '', 'g'));
+  if base = '' then base := 'member';
+  elsif char_length(base) < 3 then base := base || '_member';
+  end if;
   base := left(base, 18);
   candidate := base;
   while exists (select 1 from public.profiles where handle = candidate) loop
@@ -56,7 +64,8 @@ begin
   values (
     new.id,
     candidate,
-    left(coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name', candidate), 40),
+    -- Discord keeps the display name in custom_claims.global_name
+    left(coalesce(nullif(new.raw_user_meta_data #>> '{custom_claims,global_name}', ''), new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name', candidate), 40),
     case when coalesce(new.raw_user_meta_data ->> 'avatar_url', '') ~* '^https?://[^\s]+$'
               and char_length(new.raw_user_meta_data ->> 'avatar_url') <= 500
          then new.raw_user_meta_data ->> 'avatar_url' else '' end

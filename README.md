@@ -4,7 +4,7 @@ A community site, themed with Duet Night Abyss art, where people share **links, 
 
 - Browse, search and filter entries by type and tag; sort by newest, most liked, most discussed or recently updated.
 - Share images by link (paste or drag them in from other web pages). Several images make a gallery with a full-screen viewer. Images display as WebP through the free [wsrv.nl](https://wsrv.nl) proxy, and the Download button saves the original file format.
-- Sign in with **Google (Gmail)** or an emailed sign-in link to post entries, like, comment and bookmark.
+- Sign in with **Google (Gmail)**, **Discord** or an emailed sign-in link to post entries, like, comment and bookmark.
 - Fully customizable profiles: display name, handle, bio (Markdown), avatar and banner (game art or any image link; nothing is uploaded), accent color, light/dark theme, social links and a pinned entry.
 - Every profile has a **Contributions** tab listing all of that user's entries, plus Collections, Liked, Bookmarks (private) and About tabs.
 - Follow people and switch the home feed to **Following**; build public **collections** (named lists of entries).

@@ -10,7 +10,7 @@ A free project **pauses after about 7 days with no visits**. If that happens, op
 2. When it is ready, open **SQL Editor → New query**, paste the whole of [`supabase/schema.sql`](supabase/schema.sql) and click **Run**. It creates the tables and security rules. It is safe to run again after updates.
 
 ## 2. Turn on sign-in
-The site offers two ways to sign in: **Continue with Google** and **Email me a sign-in link**. Neither uses passwords. Do the three parts below in order. Menu names can shift slightly as Supabase and Google update their dashboards; if a name doesn't match exactly, look for the closest one.
+The site offers three ways to sign in: **Continue with Google**, **Continue with Discord** and **Email me a sign-in link**. None uses passwords; the first sign-in also creates the account. Do the parts below in order. Menu names can shift slightly as Supabase and Google update their dashboards; if a name doesn't match exactly, look for the closest one.
 
 ### 2a. Email sign-in links (already on)
 1. In your Supabase project, click **Authentication** in the left sidebar (the person icon), then **Sign In / Providers**.
@@ -47,6 +47,20 @@ This needs a free Google Cloud project, which gives you a **Client ID** and **Cl
 2. Paste the **Client ID** into **Client IDs** and the **Client secret** into **Client Secret (for OAuth)**.
 3. Click **Save**.
 
+### 2b-2. Sign in with Discord
+This needs a free Discord application, which gives you a **Client ID** and **Client Secret**.
+
+1. In Supabase go to **Authentication → Sign In / Providers → Discord**, open it, and copy the **Callback URL (for OAuth)** (`https://YOUR-REF.supabase.co/auth/v1/callback`, the same one as Google's).
+2. In a new tab go to https://discord.com/developers/applications, sign in, click **New Application**, name it "Abyss Archive" and create it. The name and icon (under **General Information**) are what people see on Discord's "Authorize" screen.
+3. Open **OAuth2** in the left menu:
+   - Under **Redirects**, click **Add Redirect**, paste the Supabase callback URL, and click **Save Changes**.
+   - Copy the **Client ID**. Click **Reset Secret** to show the **Client Secret** and copy it (Discord shows it only once; reset again if you lose it).
+4. Back in Supabase on the **Discord** provider page, turn on **Enable Sign in with Discord**, paste the **Client ID** and **Client Secret**, and click **Save**.
+
+New Discord users get their Discord username as their handle and their Discord display name and avatar on their profile; they can change all of these under Customize profile. Supabase needs a **verified email** on the Discord account: people whose Discord email isn't verified see "Sign-in failed: Error getting user email from external provider" and need to verify it in Discord (User Settings → My Account) first.
+
+If someone signs in with Google and with Discord using the same email address, Supabase treats them as the same account.
+
 ### 2c. Tell Supabase where your site lives
 After someone signs in, Supabase sends them back to your site. It only sends them to addresses on this list, so both your live site and your local test copy need to be on it.
 1. Go to **Authentication → URL Configuration**.
@@ -56,7 +70,7 @@ After someone signs in, Supabase sends them back to your site. It only sends the
    - `http://localhost:5173/`
 
 ### Check it works
-Once part 3 below is done (keys in `.env.local`), run the site locally, click **Sign in**, and try both buttons. Common problems:
+Once part 3 below is done (keys in `.env.local`), run the site locally, click **Sign in**, and try each button. Common problems:
 - **"redirect_uri_mismatch" from Google**: the redirect URI in Google Cloud doesn't exactly match Supabase's callback URL. Copy it again and paste it with no spaces or extra slash.
 - **"Access blocked" / "app has not completed verification"**: the Google app is still in **Testing**. Publish it (step 4) or add your email as a test user.
 - **You land on the wrong page, or are signed out after clicking the email link**: the address isn't in the **Redirect URLs** list, or you opened the link in a different browser from the one you requested it in.

@@ -72,6 +72,8 @@ body[data-page='home'] .notice { position: fixed; inset: var(--nav-h) 0 auto; ma
 .btn:disabled { opacity: 0.5; cursor: wait; }
 .btn--google { width: 100%; height: 46px; background: #fff; color: #222; font-weight: 600; }
 .btn--google:hover { background: #f0f0f0; }
+.btn--discord { width: 100%; height: 46px; margin-top: 10px; background: #5865f2; color: #fff; font-weight: 600; }
+.btn--discord:hover { background: #4752c4; }
 
 .input {
   width: 100%; min-height: 42px; padding: 9px 12px; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line-2);
