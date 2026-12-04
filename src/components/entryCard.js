@@ -110,7 +110,9 @@ export async function applyMarks(root, ids) {
   try {
     const { liked, saved } = await myMarks(ids);
     ids.forEach((id) => {
-      $$(`[data-id="${id}"]`, root).forEach((card) => {
+      // querySelectorAll skips root itself, which is the [data-id] element on the entry page
+      const sel = `[data-id="${id}"]`;
+      [...(root.matches?.(sel) ? [root] : []), ...$$(sel, root)].forEach((card) => {
         card.querySelector('[data-act="like"]')?.setAttribute('aria-pressed', liked.has(id));
         card.querySelector('[data-act="save"]')?.setAttribute('aria-pressed', saved.has(id));
       });
