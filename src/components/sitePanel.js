@@ -63,10 +63,10 @@ export function siteCard(e, s) {
 }
 
 /** Status strip: state, domain, HTTPS, redirect target. Works (minus the state) before the first check. */
-export function siteStrip(e, s) {
+export function siteStrip(e, s, { state = true } = {}) {
   const https = /^https:/i.test(e.url);
   const parts = [];
-  if (s?.checked_at) {
+  if (state && s?.checked_at) {
     const when = `<span class="muted">· checked ${timeAgo(s.checked_at)}</span>`;
     if (s.state === 'ok') parts.push(`<span class="sitestrip__state is-ok">● Online</span> ${when}`);
     else if (s.state === 'down') parts.push(`<span class="sitestrip__state is-down">⚠ ${s.code === 404 || s.code === 410 ? 'Page not found' : 'Couldn’t reach the site'}</span> ${when}`);

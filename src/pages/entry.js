@@ -18,6 +18,7 @@ import { pollBox } from '../components/poll.js';
 import { repoHeader, latestReleaseCard, releasesSection } from '../components/repoPanel.js';
 import { linkStatus, brokenNote, siteInfo } from '../lib/linkStatus.js';
 import { isSiteEntry, siteCard, siteStrip } from '../components/sitePanel.js';
+import { downloadButton, downloadInfo, linkState, releaseFileInfo, parseReleaseLink } from '../components/downloadBox.js';
 import { shareUrl, copyText, shareTargets } from '../lib/share.js';
 import { fmtDate, timeAgo, hostOf, favicon, toast, errMsg, confirmDialog, promptDialog, loading, emptyState, errorState } from '../lib/ui.js';
 
@@ -45,6 +46,8 @@ export async function entryPage(root, { params, query }) {
   const admin = isAdmin();
   const title = entryTitle(e);
   const site = isSiteEntry(e);
+  // File entries: the download button names the host, with the link check right under it
+  const dl = e.category === 'file' && Boolean(e.url);
   // image entries: the picture is the page, shown first on a wide dark stage
   const hero = e.category === 'image' && e.images?.length > 0;
   const notes = Array.isArray(e.changelog) ? e.changelog : [];
@@ -62,13 +65,13 @@ export async function entryPage(root, { params, query }) {
           <h1 class="entry__title ${e.title ? '' : 'is-untitled'}">${esc(title)}</h1>
           ${e.url && !site ? `<a class="entry__url" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">
             <img src="${esc(favicon(e.url))}" alt="" onerror="this.remove()">${esc(hostOf(e.url))}<span class="muted entry__path">${esc(e.url.replace(/^https?:\/\/[^/]+/, '').slice(0, 80))}</span></a>` : ''}
-          ${site ? `<div class="site-strip-slot">${siteStrip(e, null)}</div>` : ''}
+          ${site ? `<div class="site-strip-slot">${siteStrip(e, null, { state: !dl })}</div>` : ''}
         </header>
         <div class="site-card-slot"></div>
         <div class="gallery-slot"></div>
         <div class="poll-slot"></div>
         <div class="entry__actions">
-          ${e.url ? `<a class="btn-gold btn-visit" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc" title="${esc(e.url)}">
+          ${dl ? downloadButton(e, VISIT.file) : e.url ? `<a class="btn-gold btn-visit" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc" title="${esc(e.url)}">
             <span>${VISIT[e.category] || 'Open link'} ↗</span><small>${/^http:/i.test(e.url) ? '⚠ not secure · ' : ''}${esc(hostOf(e.url))}</small></a>` : ''}
           <button class="act act--big act--like" data-act="like" aria-pressed="false"><span class="act__ico">♥</span><span class="act__n">${e.like_count}</span><span class="act__lbl">Like</span></button>
           <button class="act act--big act--save" data-act="save" aria-pressed="false"><span class="act__ico">🔖</span><span class="act__lbl">Bookmark</span></button>
@@ -82,6 +85,7 @@ export async function entryPage(root, { params, query }) {
             </span>
           </span>
         </div>
+        ${dl ? `<div class="dlinfo">${downloadInfo(e, undefined)}</div>` : ''}
         ${mine || admin ? `<div class="entry__own">
           ${mine ? `<a class="btn btn--ghost btn--sm" href="#/e/${e.id}/edit">Edit</a>` : ''}
           ${(mine || admin) && UPDATABLE.includes(e.category) ? `<button class="btn btn--ghost btn--sm" data-bump>Mark as updated</button>` : ''}
@@ -227,6 +231,22 @@ export async function entryPage(root, { params, query }) {
     }
   });
 
+  // one GitHub lookup shared by the repository panel and the download details
+  let ghP;
+  const ghSnap = () => (ghP ??= githubSnapshot(e.url));
+
+  // ---- downloads: last check result under the button, then GitHub file details
+  if (dl) {
+    const box = el.querySelector('.dlinfo');
+    Promise.all([linkStatus(), site ? siteInfo() : {}]).then(([status, all]) => {
+      const s = all[e.id]?.url === e.url ? all[e.id] : null; // ignore a check of an older link
+      box.innerHTML = downloadInfo(e, linkState(e, s, status));
+      if (parseReleaseLink(e.url)) {
+        ghSnap().then((snap) => (box.querySelector('.dlinfo__gh').innerHTML = releaseFileInfo(e.url, snap))).catch(() => {});
+      }
+    });
+  }
+
   // ---- scheduled link check
   linkStatus().then(({ broken, checkedAt }) => {
     const note = brokenNote(broken[e.id]);
@@ -242,7 +262,7 @@ export async function entryPage(root, { params, query }) {
 
   // ---- GitHub repository: info, latest release and releases (from the hourly snapshot)
   if (parseGithub(e.url)) {
-    githubSnapshot(e.url)
+    ghSnap()
       .then((s) => {
         if (!s?.repo) return;
         el.querySelector('.gh-slot').innerHTML = repoHeader(s);
@@ -257,7 +277,7 @@ export async function entryPage(root, { params, query }) {
     siteInfo().then((all) => {
       const s = all[e.id]?.url === e.url ? all[e.id] : null; // ignore a check of an older link
       if (!s) return;
-      el.querySelector('.site-strip-slot').innerHTML = siteStrip(e, s);
+      el.querySelector('.site-strip-slot').innerHTML = siteStrip(e, s, { state: !dl });
       el.querySelector('.site-card-slot').innerHTML = siteCard(e, s);
     });
     sameSiteEntries(e.url, e.id)

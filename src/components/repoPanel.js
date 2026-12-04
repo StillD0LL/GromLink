@@ -4,13 +4,13 @@ import { esc } from '../lib/dom.js';
 import { markdown } from '../lib/markdown.js';
 import { fmtDate, timeAgo } from '../lib/ui.js';
 
-const num = (n) => (n == null ? '–' : n >= 10000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : n.toLocaleString());
-const size = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`);
+export const num = (n) => (n == null ? '–' : n >= 10000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : n.toLocaleString());
+export const size = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`);
 const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : '');
 const ext = 'target="_blank" rel="noopener nofollow ugc"';
 
 /** GitHub's "Latest" release: the newest one that isn't a pre-release. */
-const latestOf = (rels) => rels.find((r) => !r.prerelease) || null;
+export const latestOf = (rels) => rels.find((r) => !r.prerelease) || null;
 
 export function repoHeader(s) {
   const r = s.repo;

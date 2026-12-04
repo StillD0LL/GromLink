@@ -15,6 +15,7 @@ A community site, themed with Duet Night Abyss art, where people share **links, 
 - Long documents and guides get a table of contents from their headings. Authors can **mark an entry as updated** with a version note; it moves back up the lists with an *Updated* label.
 - An hourly link check flags entries whose link or images stopped loading.
 - Website entries show a preview card built from the site's own preview tags (title, description, image, theme colour), a status strip (online or unreachable, HTTPS, where redirects end up), a row of other entries from the same site, and the site's preview image on cards without pictures of their own.
+- File entries name their host on the download button ("⇣ Download from Mega" for Google Drive, Mega, MediaFire, Dropbox, OneDrive, Nexus Mods, itch.io and GitHub releases) with a short tip for that site, show the last link check right under the button, and for GitHub release files show the file name, size and download count from the hourly snapshot.
 - Admin tools: feature entries on the home page, hide or delete any entry or comment. Daily posting limits are enforced in the database.
 
 Static Vite + vanilla JS site on GitHub Pages; data and sign-in on a free [Supabase](https://supabase.com) project. **Start with [SETUP.md](SETUP.md).**

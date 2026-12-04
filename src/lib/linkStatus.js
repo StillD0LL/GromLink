@@ -9,8 +9,8 @@ let pending = null;
 export function linkStatus() {
   pending ??= fetch(`${BASE}link-status.json`, { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : {}))
-    .then((j) => ({ checkedAt: j.checked_at || null, broken: j.broken || {} }))
-    .catch(() => ({ checkedAt: null, broken: {} }));
+    .then((j) => ({ checkedAt: j.checked_at || null, broken: j.broken || {}, checked: j.checked || {} }))
+    .catch(() => ({ checkedAt: null, broken: {}, checked: {} }));
   return pending;
 }
 

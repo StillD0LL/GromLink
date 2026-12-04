@@ -335,3 +335,22 @@
 .imgpick__cap { display: block; width: 100%; padding: 6px 8px; border: 0; border-top: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.03); color: inherit; font: inherit; font-size: 12.5px; }
 .imgpick__cap:focus { outline: none; background: rgba(216, 182, 120, 0.08); }
 .imgpick__spoiler { margin-top: 10px; }
+
+/* ---------- downloads (File entries) ---------- */
+.btn-dl > span { display: inline-flex; align-items: center; gap: 8px; }
+.btn-dl__ico { width: 18px; height: 18px; border-radius: 4px; background: #fff; padding: 1px; }
+.dlinfo { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: -6px 0 16px; font-size: 13.5px; }
+.dlinfo:empty { display: none; }
+.dlinfo__state { font-weight: 600; }
+.dlinfo__state.is-ok { color: #8fd1a7; }
+.dlinfo__state.is-ok[title] { cursor: help; }
+.dlinfo__state.is-down { color: #f0a08f; }
+.dlinfo__state.is-meh { color: #f0c27a; cursor: help; }
+.dlinfo__state.muted { font-weight: 400; }
+.dlinfo__tip { margin: 0; padding: 6px 10px; max-width: 620px; border-left: 2px solid var(--line); background: rgba(255, 255, 255, 0.03); color: var(--muted); font-size: 13px; line-height: 1.45; }
+.dlinfo__tip.is-warn { border-left-color: #f0a08f; color: #f0c0b4; }
+.dlinfo__gh:empty { display: none; }
+.dlinfo__file { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: var(--radius); background: rgba(255, 255, 255, 0.02); }
+.dlinfo__file b { overflow-wrap: anywhere; }
+.dlinfo__file span { color: var(--muted); font-size: 12.5px; }
+.dlinfo__file a { color: var(--gold-2); }
