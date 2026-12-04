@@ -10,6 +10,7 @@ export const CATEGORIES = [
   { id: 'guide', label: 'Guide', icon: '📜', hint: 'A tutorial, walkthrough or write-up' },
   { id: 'tool', label: 'Tool', icon: '🛠', hint: 'An app, calculator, planner or utility' },
   { id: 'image', label: 'Images', icon: '🖼', hint: 'Screenshots, art or a gallery from image links' },
+  { id: 'poll', label: 'Poll', icon: '🗳', hint: 'Ask the community a question and let people vote' },
   { id: 'other', label: 'Other', icon: '✦', hint: 'Anything else worth sharing' },
 ];
 export const catById = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES.at(-1);
@@ -133,8 +134,37 @@ export async function saveEntry(fields, id) {
     tags: fields.tags,
     images: fields.images || [],
   };
+  // poll fields only for polls, so other types still save before the database has them
+  if (fields.category === 'poll') {
+    Object.assign(row, { poll_options: fields.poll_options, poll_multi: !!fields.poll_multi, poll_closes_at: fields.poll_closes_at || null });
+  } else if (fields.wasPoll) {
+    Object.assign(row, { poll_options: [], poll_multi: false, poll_closes_at: null });
+  }
   if (id) return check(await sb.from('entries').update(row).eq('id', id).select('id').single());
   return check(await sb.from('entries').insert({ ...row, author_id: auth.user.id }).select('id').single());
+}
+
+// ---------- polls ----------
+
+/** Has the poll closed? */
+export const pollClosed = (e) => Boolean(e.poll_closes_at && new Date(e.poll_closes_at) <= new Date());
+
+/** The current user's answers (numbers starting at 1) in this poll, or null if they haven't voted. */
+export async function myPollVote(entryId) {
+  if (!auth.user) return null;
+  const row = check(await sb.from('poll_votes').select('choices').eq('entry_id', entryId).eq('user_id', auth.user.id).maybeSingle());
+  return row?.choices || null;
+}
+
+/** Vote, or change an earlier vote (change=true). */
+export async function castVote(entryId, choices, change = false) {
+  if (change) check(await sb.from('poll_votes').update({ choices }).eq('entry_id', entryId).eq('user_id', auth.user.id));
+  else check(await sb.from('poll_votes').insert({ entry_id: entryId, user_id: auth.user.id, choices }));
+}
+
+/** Take a vote back. */
+export async function retractVote(entryId) {
+  check(await sb.from('poll_votes').delete().eq('entry_id', entryId).eq('user_id', auth.user.id));
 }
 
 export async function deleteEntry(id) {

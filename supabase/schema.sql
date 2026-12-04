@@ -116,6 +116,13 @@ alter table public.entries add column if not exists featured_at timestamptz;
 alter table public.entries add column if not exists bumped_at timestamptz;
 alter table public.entries add column if not exists changelog jsonb not null default '[]'::jsonb;
 alter table public.entries add column if not exists sort_at timestamptz not null default now();
+-- Polls: the answers, how many picked each answer and how many people voted (both kept up to
+-- date by the poll_votes triggers), whether several answers may be picked, and an optional end.
+alter table public.entries add column if not exists poll_options text[] not null default '{}';
+alter table public.entries add column if not exists poll_counts int[] not null default '{}';
+alter table public.entries add column if not exists poll_voters int not null default 0;
+alter table public.entries add column if not exists poll_multi boolean not null default false;
+alter table public.entries add column if not exists poll_closes_at timestamptz;
 
 create index if not exists entries_sort_idx      on public.entries (sort_at desc);
 create index if not exists entries_comments_idx  on public.entries (comment_count desc, sort_at desc);
@@ -128,7 +135,15 @@ returns boolean language sql immutable as $$
   select coalesce(bool_and(u ~* '^https?://[^\s]+$' and char_length(u) <= 1000), true) from unnest(urls) as u;
 $$;
 
+-- Poll answers: 1-100 characters each, no two the same (ignoring case).
+create or replace function public.poll_options_ok(opts text[])
+returns boolean language sql immutable as $$
+  select coalesce((select bool_and(char_length(o) between 1 and 100) from unnest(opts) as o), true)
+     and (select count(distinct lower(o)) from unnest(opts) as o) = cardinality(opts);
+$$;
+
 -- (Re)create the entry checks so re-running this file upgrades existing projects.
+alter table public.entries drop constraint if exists entries_poll_check;
 alter table public.entries drop constraint if exists entries_title_check;
 alter table public.entries drop constraint if exists entries_url_check;
 alter table public.entries drop constraint if exists entries_category_check;
@@ -142,14 +157,18 @@ alter table public.entries add constraint entries_title_check
 alter table public.entries add constraint entries_url_check
   check (url = '' or (url ~* '^https?://[^\s]+$' and char_length(url) <= 1000));
 alter table public.entries add constraint entries_category_check
-  check (category in ('link', 'file', 'repo', 'doc', 'guide', 'tool', 'image', 'other'));
+  check (category in ('link', 'file', 'repo', 'doc', 'guide', 'tool', 'image', 'poll', 'other'));
 alter table public.entries add constraint entries_images_check
   check (cardinality(images) <= 20 and public.all_http_urls(images));
 -- Every entry needs a link or images, except documents and guides, which can be
--- written entirely in the description (it must then not be empty).
+-- written entirely in the description (it must then not be empty), and polls.
 alter table public.entries add constraint entries_link_or_images
-  check (url <> '' or cardinality(images) > 0
+  check (url <> '' or cardinality(images) > 0 or category = 'poll'
          or (category in ('doc', 'guide') and char_length(btrim(description)) > 0));
+-- Polls have 2-10 answers; other entries have none.
+alter table public.entries add constraint entries_poll_check
+  check (case when category = 'poll' then cardinality(poll_options) between 2 and 10 and public.poll_options_ok(poll_options)
+              else cardinality(poll_options) = 0 end);
 
 -- Avatars and banners are image links (or the bundled game art for banners), never uploads.
 -- "not valid" keeps any older rows as they are and checks every new change.
@@ -251,7 +270,7 @@ end $$;
 create or replace function public.entry_search_text(e public.entries)
 returns text language sql stable security definer set search_path = public as $$
   select lower(concat_ws(' ',
-    e.title, array_to_string(e.tags, ' '), e.description, e.url,
+    e.title, array_to_string(e.tags, ' '), e.description, e.url, array_to_string(e.poll_options, ' '),
     case e.category
       when 'link'  then 'website link site page'
       when 'file'  then 'file download'
@@ -260,6 +279,7 @@ returns text language sql stable security definer set search_path = public as $$
       when 'guide' then 'guide tutorial walkthrough'
       when 'tool'  then 'tool app utility'
       when 'image' then 'image images picture gallery art'
+      when 'poll'  then 'poll polls vote survey question'
       else 'other' end,
     (select concat_ws(' ', p.handle, p.display_name) from public.profiles p where p.id = e.author_id)
   ));
@@ -280,6 +300,7 @@ begin
     new.featured_at := null;
     new.bumped_at := null;
     new.changelog := '[]'::jsonb;
+    new.poll_voters := 0;
   elsif pg_trigger_depth() > 1 then
     -- counter update from bump_* triggers: leave counters as set, keep updated_at
     new.updated_at := old.updated_at;
@@ -289,6 +310,8 @@ begin
     new.like_count := old.like_count;
     new.comment_count := old.comment_count;
     new.created_at := old.created_at;
+    new.poll_counts := old.poll_counts;
+    new.poll_voters := old.poll_voters;
     -- only admins hide or feature
     if not public.is_admin() then
       new.hidden := old.hidden;
@@ -317,6 +340,21 @@ begin
       group by trim(x)
     ) s
   ), '{}');
+  -- polls: trimmed answers; other types carry no poll fields
+  if new.category = 'poll' then
+    new.poll_options := array(select trim(x) from unnest(new.poll_options) with ordinality as a(x, pos) order by pos);
+  else
+    new.poll_options := '{}';
+    new.poll_multi := false;
+    new.poll_closes_at := null;
+  end if;
+  if tg_op = 'UPDATE' and old.poll_voters > 0
+     and (new.category, new.poll_options, new.poll_multi) is distinct from (old.category, old.poll_options, old.poll_multi) then
+    raise exception 'People have already voted, so the answers can''t be changed.' using errcode = 'check_violation';
+  end if;
+  if tg_op = 'INSERT' or new.poll_options is distinct from old.poll_options then
+    new.poll_counts := array_fill(0, array[cardinality(new.poll_options)]);
+  end if;
   new.search_text := public.entry_search_text(new);
   new.search :=
     setweight(to_tsvector('simple', coalesce(new.title, '')), 'A') ||
@@ -325,8 +363,8 @@ begin
   -- The edit date moves only when the content itself changes (or it is marked as updated),
   -- not when an admin hides or features it.
   if tg_op = 'UPDATE' then
-    if (new.title, new.url, new.description, new.category, new.tags, new.images)
-       is distinct from (old.title, old.url, old.description, old.category, old.tags, old.images)
+    if (new.title, new.url, new.description, new.category, new.tags, new.images, new.poll_options)
+       is distinct from (old.title, old.url, old.description, old.category, old.tags, old.images, old.poll_options)
        or new.bumped_at is distinct from old.bumped_at then
       new.updated_at := now();
     else
@@ -601,6 +639,82 @@ create trigger comments_notify after insert on public.comments
   for each row execute function public.notify_comment();
 
 -- ---------------------------------------------------------------------
+-- Poll votes: one row per person per poll; choices are answer numbers starting at 1.
+-- Who voted for what is private; everyone sees the totals on the entry.
+-- ---------------------------------------------------------------------
+create table if not exists public.poll_votes (
+  entry_id   uuid not null references public.entries (id) on delete cascade,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  choices    smallint[] not null,
+  created_at timestamptz not null default now(),
+  primary key (entry_id, user_id)
+);
+create index if not exists poll_votes_user_idx on public.poll_votes (user_id);
+
+-- Votes go only to open, visible polls, with valid answers (one, unless the poll allows several).
+-- A vote can be changed or taken back until the poll closes.
+create or replace function public.poll_votes_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  e public.entries;
+begin
+  if tg_op = 'UPDATE' then
+    new.entry_id := old.entry_id;
+    new.user_id := old.user_id;
+  end if;
+  select * into e from public.entries where id = coalesce(new.entry_id, old.entry_id);
+  if tg_op = 'DELETE' then
+    if e.poll_closes_at is not null and e.poll_closes_at <= now() then
+      raise exception 'This poll has closed.' using errcode = 'check_violation';
+    end if;
+    return old;
+  end if;
+  if e.id is null or e.category <> 'poll' or (e.hidden and not public.is_admin()) then
+    raise exception 'This poll does not exist.' using errcode = 'check_violation';
+  end if;
+  if e.poll_closes_at is not null and e.poll_closes_at <= now() then
+    raise exception 'This poll has closed.' using errcode = 'check_violation';
+  end if;
+  new.choices := array(select distinct c from unnest(new.choices) as c order by c);
+  if cardinality(new.choices) = 0
+     or exists (select 1 from unnest(new.choices) as c where c < 1 or c > cardinality(e.poll_options)) then
+    raise exception 'Pick one of the answers.' using errcode = 'check_violation';
+  end if;
+  if not e.poll_multi and cardinality(new.choices) > 1 then
+    raise exception 'This poll allows only one answer.' using errcode = 'check_violation';
+  end if;
+  new.created_at := now();
+  return new;
+end $$;
+
+drop trigger if exists poll_votes_guard on public.poll_votes;
+create trigger poll_votes_guard before insert or update or delete on public.poll_votes
+  for each row execute function public.poll_votes_guard();
+
+-- Recount a poll's totals after any vote changes.
+create or replace function public.poll_recount()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  eid uuid := case when tg_op = 'DELETE' then old.entry_id else new.entry_id end;
+begin
+  update public.entries e set
+    poll_counts = (
+      select coalesce(array_agg(coalesce(v.n, 0)::int order by i), '{}')
+      from generate_series(1, cardinality(e.poll_options)) as i
+      left join (
+        select c, count(*) as n from public.poll_votes pv, unnest(pv.choices) as c
+        where pv.entry_id = eid group by c
+      ) v on v.c = i),
+    poll_voters = (select count(*) from public.poll_votes where entry_id = eid)
+  where e.id = eid;
+  return null;
+end $$;
+
+drop trigger if exists poll_votes_count on public.poll_votes;
+create trigger poll_votes_count after insert or update or delete on public.poll_votes
+  for each row execute function public.poll_recount();
+
+-- ---------------------------------------------------------------------
 -- Popular tags helper (used by the Browse sidebar).
 -- ---------------------------------------------------------------------
 create or replace function public.popular_tags(max_tags int default 30)
@@ -669,6 +783,17 @@ alter table public.follows          enable row level security;
 alter table public.collections      enable row level security;
 alter table public.collection_items enable row level security;
 alter table public.notifications    enable row level security;
+alter table public.poll_votes       enable row level security;
+
+drop policy if exists "poll votes own read"   on public.poll_votes;
+drop policy if exists "poll votes own insert" on public.poll_votes;
+drop policy if exists "poll votes own update" on public.poll_votes;
+drop policy if exists "poll votes own delete" on public.poll_votes;
+create policy "poll votes own read"   on public.poll_votes for select using (auth.uid() = user_id);
+create policy "poll votes own insert" on public.poll_votes for insert with check (auth.uid() = user_id);
+create policy "poll votes own update" on public.poll_votes for update
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "poll votes own delete" on public.poll_votes for delete using (auth.uid() = user_id);
 
 drop policy if exists "follows readable"    on public.follows;
 drop policy if exists "follows self insert" on public.follows;
@@ -725,6 +850,8 @@ grant insert, delete on public.follows, public.collection_items to authenticated
 grant insert, update, delete on public.collections to authenticated;
 grant select, delete on public.notifications to authenticated;
 grant update (read_at) on public.notifications to authenticated;
+grant select, insert, delete on public.poll_votes to authenticated;
+grant update (choices) on public.poll_votes to authenticated;
 
 -- Functions the site may call directly; the trigger helpers are not callable from outside.
 revoke execute on function public.mark_entry_updated(uuid, text) from public, anon;

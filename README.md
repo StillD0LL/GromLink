@@ -1,6 +1,6 @@
 # Abyss Archive
 
-A community site, themed with Duet Night Abyss art, where people share **links, files, GitHub repositories, guides and tools**.
+A community site, themed with Duet Night Abyss art, where people share **links, files, GitHub repositories, guides and tools**, and run **polls**.
 
 - Browse, search and filter entries by type and tag; sort by newest, most liked, most discussed or recently updated.
 - Share images by link (paste or drag them in from other web pages). Several images make a gallery with a full-screen viewer. Images display as WebP through the free [wsrv.nl](https://wsrv.nl) proxy, and the Download button saves the original file format.
@@ -9,6 +9,7 @@ A community site, themed with Duet Night Abyss art, where people share **links, 
 - Every profile has a **Contributions** tab listing all of that user's entries, plus Collections, Liked, Bookmarks (private) and About tabs.
 - Follow people and switch the home feed to **Following**; build public **collections** (named lists of entries).
 - Comment replies and **@mentions**, with a notifications bell for replies, mentions, likes, new comments and followers.
+- Polls: 2 to 10 answers, one or several choices, an optional end time. Votes are private and can be changed until the poll ends; cards show the leading answers.
 - Copy-link and share buttons; share links get proper previews (title, image) in Discord, X and Reddit.
 - Long documents and guides get a table of contents from their headings. Authors can **mark an entry as updated** with a version note; it moves back up the lists with an *Updated* label.
 - An hourly link check flags entries whose link or images stopped loading.

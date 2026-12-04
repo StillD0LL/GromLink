@@ -9,6 +9,14 @@ import { tagInput } from '../components/tagInput.js';
 import { imagePicker } from '../components/imagePicker.js';
 import { toast, errMsg, loading, emptyState } from '../lib/ui.js';
 
+// ISO time → value for <input type="datetime-local"> (local time), and back.
+const localInput = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return new Date(d - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
+};
+const fromLocalInput = (v) => (v ? new Date(v).toISOString() : null);
+
 export async function submitPage(root, { params }) {
   if (!configured) return (root.innerHTML = `<div class="wrap page-pad">${emptyState('The database is not connected yet. See SETUP.md.')}</div>`);
   if (!requireAuth()) return;
@@ -22,6 +30,8 @@ export async function submitPage(root, { params }) {
     entry = e;
   }
   const editing = Boolean(params.id);
+  const wasPoll = entry.category === 'poll';
+  const locked = wasPoll && entry.poll_voters > 0; // answers can't change once people voted
 
   const el = html(`<div class="wrap wrap--narrow page-pad submit">
     <header class="page-head">
@@ -38,6 +48,18 @@ export async function submitPage(root, { params }) {
         </div>
       </fieldset>
 
+      <div class="field" data-poll hidden>
+        <span class="field__label">Answers <em>*</em> <small class="muted">(2 to 10)</small></span>
+        ${locked ? '<small class="field__hint">People have already voted, so the answers can’t be changed. You can still change the question, description and end time.</small>' : ''}
+        <div class="pollopts"></div>
+        <div class="pollopts__more">
+          <button type="button" class="btn btn--ghost btn--sm" data-add-opt ${locked ? 'disabled' : ''}>+ Add answer</button>
+          <label class="check"><input type="checkbox" name="poll_multi" ${entry.poll_multi ? 'checked' : ''} ${locked ? 'disabled' : ''}> Allow choosing several answers</label>
+          <label class="check">Ends <input class="input input--sm" type="datetime-local" name="poll_closes_at" value="${localInput(entry.poll_closes_at)}"></label>
+        </div>
+        <small class="field__hint">Leave “Ends” empty to keep the poll open. Votes are private; everyone sees the totals.</small>
+      </div>
+
       <label class="field">
         <span class="field__label">Link <em data-url-req>*</em> <small class="muted" data-url-opt hidden></small></span>
         <div class="field__row">
@@ -53,7 +75,7 @@ export async function submitPage(root, { params }) {
       </div>
 
       <label class="field">
-        <span class="field__label">Title <em data-title-req>*</em><small class="muted" data-title-opt hidden>(optional for images)</small></span>
+        <span class="field__label"><span data-title-word>Title</span> <em data-title-req>*</em><small class="muted" data-title-opt hidden>(optional for images)</small></span>
         <input class="input" name="title" required minlength="3" maxlength="120" value="${esc(entry.title)}">
       </label>
 
@@ -90,11 +112,14 @@ export async function submitPage(root, { params }) {
   const TEXT_ONLY = ['doc', 'guide'];
   const syncUrlReq = () => {
     const has = pics.value.length > 0;
+    const poll = form.category.value === 'poll';
     const textOnly = TEXT_ONLY.includes(form.category.value);
-    el.querySelector('[data-url-req]').hidden = has || textOnly;
+    el.querySelector('[data-url-req]').hidden = has || textOnly || poll;
     const opt = el.querySelector('[data-url-opt]');
-    opt.hidden = !(has || textOnly);
-    opt.textContent = textOnly ? '(optional: you can write it all in the description)' : '(optional when you add images)';
+    opt.hidden = !(has || textOnly || poll);
+    opt.textContent = poll ? '(optional)' : textOnly ? '(optional: you can write it all in the description)' : '(optional when you add images)';
+    el.querySelector('[data-poll]').hidden = !poll;
+    el.querySelector('[data-title-word]').textContent = poll ? 'Question' : 'Title';
     // a post that is only pictures: switch the type from the default "Website" to "Images"
     if (has && !form.url.value.trim() && form.category.value === 'link') form.querySelector('input[value="image"]').checked = true;
   };
@@ -106,6 +131,31 @@ export async function submitPage(root, { params }) {
     el.querySelector('[data-title-req]').hidden = opt;
     el.querySelector('[data-title-opt]').hidden = !opt;
   };
+  // ---- poll answers
+  const optsBox = el.querySelector('.pollopts');
+  const optRow = (v = '') => `<div class="pollopts__row"><span class="pollopts__n"></span>
+    <input class="input" name="poll_opt" maxlength="100" placeholder="Answer" value="${esc(v)}" ${locked ? 'disabled' : ''}>
+    ${locked ? '' : '<button type="button" class="link link--danger" data-del-opt aria-label="Remove answer">✕</button>'}</div>`;
+  const numberOpts = () => {
+    const rows = [...optsBox.children];
+    rows.forEach((r, i) => (r.querySelector('.pollopts__n').textContent = `${i + 1}.`));
+    el.querySelector('[data-add-opt]').disabled = locked || rows.length >= 10;
+    rows.forEach((r) => r.querySelector('[data-del-opt]')?.toggleAttribute('hidden', rows.length <= 2));
+  };
+  optsBox.innerHTML = (entry.poll_options?.length ? entry.poll_options : ['', '']).map(optRow).join('');
+  numberOpts();
+  el.querySelector('[data-add-opt]').addEventListener('click', () => {
+    optsBox.insertAdjacentHTML('beforeend', optRow());
+    numberOpts();
+    optsBox.lastElementChild.querySelector('input').focus();
+  });
+  optsBox.addEventListener('click', (ev) => {
+    if (!ev.target.closest('[data-del-opt]')) return;
+    ev.target.closest('.pollopts__row').remove();
+    numberOpts();
+  });
+  const pollAnswers = () => [...optsBox.querySelectorAll('input')].map((i) => i.value.trim()).filter(Boolean);
+
   pics.el.addEventListener('change', () => (syncUrlReq(), syncTitleReq()));
   form.addEventListener('change', (e) => e.target.name === 'category' && (syncTitleReq(), syncUrlReq()));
   syncUrlReq();
@@ -173,9 +223,26 @@ export async function submitPage(root, { params }) {
       description: desc.value,
       tags: tags.value,
       images: pics.value,
+      wasPoll,
     };
     const problems = [];
-    if (!data.url && !data.images.length) {
+    if (data.category === 'poll') {
+      data.poll_options = locked ? entry.poll_options : pollAnswers();
+      data.poll_multi = locked ? entry.poll_multi : form.poll_multi.checked;
+      const sameEnd = editing && form.poll_closes_at.value === localInput(entry.poll_closes_at);
+      data.poll_closes_at = sameEnd ? entry.poll_closes_at : fromLocalInput(form.poll_closes_at.value);
+      const lower = data.poll_options.map((o) => o.toLowerCase());
+      if (data.poll_options.length < 2) problems.push('A poll needs at least 2 answers.');
+      else if (data.poll_options.length > 10) problems.push('A poll can have at most 10 answers.');
+      else if (new Set(lower).size !== lower.length) problems.push('Two answers are the same.');
+      if (data.poll_closes_at && new Date(data.poll_closes_at) <= new Date() && !sameEnd)
+        problems.push('The end time is in the past. Leave it empty to keep the poll open.');
+    } else if (locked) {
+      problems.push('People have voted on this poll, so it has to stay a poll.');
+    }
+    if (data.category === 'poll') {
+      if (data.url && !/^https?:\/\/\S+\.\S+/i.test(data.url)) problems.push('Enter a full link starting with http:// or https://');
+    } else if (!data.url && !data.images.length) {
       if (!TEXT_ONLY.includes(data.category)) problems.push('Add a link, at least one image, or both.');
       else if (!data.description.trim()) problems.push('Write the content in the description, or add a link or images.');
     }

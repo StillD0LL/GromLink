@@ -99,3 +99,33 @@
   .seg { margin-left: 0; }
   .sec-head:has(.seg) { flex-wrap: wrap; }
 }
+
+/* ---------- polls ---------- */
+.poll { display: grid; gap: 10px; }
+.poll--full { margin: 6px 0 18px; padding: 16px; border: 1px solid var(--line-2); border-left: 3px solid #7fd6d0; border-radius: var(--radius); background: rgba(127, 214, 208, 0.04); }
+.poll--mini { gap: 6px; pointer-events: none; }
+.poll__bars, .poll__opts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pbar { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); overflow: hidden; font-size: 14px; }
+.pbar::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p); background: rgba(127, 214, 208, 0.16); transition: width 0.5s var(--ease-out); }
+.pbar.is-lead::before { background: rgba(127, 214, 208, 0.3); }
+.pbar > span { position: relative; }
+.pbar__label { overflow-wrap: anywhere; }
+.pbar__label b { color: #7fd6d0; }
+.pbar__pct { font-variant-numeric: tabular-nums; color: var(--muted); }
+.pbar.is-lead .pbar__pct { color: #bff0ec; }
+.poll--mini .pbar { padding: 4px 10px; font-size: 12.5px; }
+.poll__opt { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border: 1px solid var(--line-2); border-radius: 8px; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.poll__opt:hover { border-color: #7fd6d0; }
+.poll__opt:has(input:checked) { border-color: #7fd6d0; background: rgba(127, 214, 208, 0.08); }
+.poll__opt input { accent-color: #7fd6d0; width: 16px; height: 16px; flex: none; }
+.poll__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.poll__foot small { margin-right: auto; }
+.poll__foot .btn-gold + .link, .poll__foot form .link { font-size: 13px; }
+
+/* poll answers in the submit form */
+.pollopts { display: grid; gap: 8px; }
+.pollopts__row { display: flex; gap: 8px; align-items: center; }
+.pollopts__row .input { flex: 1; }
+.pollopts__n { width: 1.6em; text-align: right; color: var(--muted); font-size: 13px; }
+.pollopts__more { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin-top: 4px; }
+.pollopts__more .check input[type='datetime-local'] { width: auto; height: auto; padding: 6px 10px; color-scheme: dark; }

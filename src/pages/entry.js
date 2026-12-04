@@ -14,11 +14,12 @@ import { commentList } from '../components/commentList.js';
 import { avatar } from '../components/avatar.js';
 import { gallery } from '../components/gallery.js';
 import { openCollectionPicker } from '../components/collectionPicker.js';
+import { pollBox } from '../components/poll.js';
 import { linkStatus, brokenNote } from '../lib/linkStatus.js';
 import { shareUrl, copyText, shareTargets } from '../lib/share.js';
 import { fmtDate, timeAgo, hostOf, favicon, toast, errMsg, confirmDialog, promptDialog, loading, emptyState, errorState } from '../lib/ui.js';
 
-const VISIT = { link: 'Visit website', file: 'Go to download', repo: 'Open repository', doc: 'Open document', guide: 'Read guide', tool: 'Open tool', image: 'Open source', other: 'Open link' };
+const VISIT = { link: 'Visit website', file: 'Go to download', repo: 'Open repository', doc: 'Open document', guide: 'Read guide', tool: 'Open tool', image: 'Open source', poll: 'Open link', other: 'Open link' };
 const UPDATABLE = ['doc', 'guide', 'file'];
 const TOC_TYPES = ['doc', 'guide'];
 // Re-run the current route (with its cleanup) to show changed data.
@@ -57,6 +58,7 @@ export async function entryPage(root, { params, query }) {
             <img src="${esc(favicon(e.url))}" alt="" onerror="this.remove()">${esc(hostOf(e.url))}<span class="muted entry__path">${esc(e.url.replace(/^https?:\/\/[^/]+/, '').slice(0, 80))}</span></a>` : ''}
         </header>
         <div class="gallery-slot"></div>
+        <div class="poll-slot"></div>
         <div class="entry__actions">
           ${e.url ? `<a class="btn-gold" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">${VISIT[e.category] || 'Open link'} ↗</a>` : ''}
           <button class="act act--big act--like" data-act="like" aria-pressed="false"><span class="act__ico">♥</span><span class="act__n">${e.like_count}</span><span class="act__lbl">Like</span></button>
@@ -81,7 +83,7 @@ export async function entryPage(root, { params, query }) {
         </div>` : ''}
         <div class="gh-slot"></div>
         <details class="toc" hidden open><summary>Contents</summary><ol></ol></details>
-        ${e.description ? `<div class="md entry__desc">${markdown(e.description)}</div>` : `<p class="muted">No description.</p>`}
+        ${e.description ? `<div class="md entry__desc">${markdown(e.description)}</div>` : e.category === 'poll' ? '' : `<p class="muted">No description.</p>`}
         ${e.tags.length ? `<div class="tags">${e.tags.map((t) => `<a class="tag" href="${href('/browse', { tag: t })}">#${esc(t)}</a>`).join('')}</div>` : ''}
       </article>
       <aside class="entry__side">
@@ -111,6 +113,7 @@ export async function entryPage(root, { params, query }) {
   root.append(el);
 
   if (e.images?.length) el.querySelector('.gallery-slot').append(gallery(e.images, { title }));
+  if (e.category === 'poll' && e.poll_options?.length) el.querySelector('.poll-slot').append(pollBox(e));
 
   el.querySelector('.entry__actions').addEventListener('click', onActClick);
   applyMarks(el, [e.id]);

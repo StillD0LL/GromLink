@@ -1,6 +1,7 @@
 // Entry card + feed grid with like/bookmark toggles.
 import { esc, plain, $$ } from '../lib/dom.js';
-import { catById, entryTitle, wasUpdated, myMarks, setLike, setBookmark } from '../lib/api.js';
+import { catById, entryTitle, wasUpdated, myMarks, setLike, setBookmark, pollClosed } from '../lib/api.js';
+import { pollMini } from './poll.js';
 import { auth, requireAuth } from '../lib/auth.js';
 import { href } from '../lib/router.js';
 import { timeAgo, hostOf, favicon, toast, errMsg } from '../lib/ui.js';
@@ -29,7 +30,9 @@ export function entryCard(e) {
     ? `<span class="card__host"><img src="${esc(favicon(e.url))}" alt="" loading="lazy" onerror="this.remove()">${esc(hostOf(e.url))}</span>`
     : imgs.length
       ? `<span class="card__host">${imgs.length} image${imgs.length === 1 ? '' : 's'}</span>`
-      : `<span class="card__host">Written here</span>`;
+      : e.category === 'poll'
+        ? `<span class="card__host">${pollClosed(e) ? 'Closed' : 'Open'} poll</span>`
+        : `<span class="card__host">Written here</span>`;
   const cover = imgs.length
     ? `<div class="card__cover"><img src="${esc(webp(imgs[0], 640))}" data-src="${esc(imgs[0])}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">${
         imgs.length > 1 ? `<span class="card__count">🖼 ${imgs.length}</span>` : ''
@@ -46,6 +49,7 @@ export function entryCard(e) {
     <div class="card__flags">${entryFlags(e)}</div>
     <h3 class="card__title ${e.title ? '' : 'is-untitled'}">${esc(entryTitle(e))}</h3>
     ${desc ? `<p class="card__desc">${esc(desc)}${e.description.length > 180 ? '…' : ''}</p>` : ''}
+    ${pollMini(e)}
     ${e.tags?.length ? `<div class="tags">${e.tags.map((t) => `<a class="tag" href="${href('/browse', { tag: t })}">#${esc(t)}</a>`).join('')}</div>` : ''}
     <footer class="card__foot">
       <a class="card__author" href="#/u/${esc(a.handle)}">${avatar(a, 22)}<span>${esc(a.display_name || a.handle || 'unknown')}</span></a>

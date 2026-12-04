@@ -28,7 +28,7 @@ const plain = (md = '') =>
   md.replace(/```[\s\S]*?```/g, ' ').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^\s{0,3}(#{1,6}|>|[-*]|\d+[.)])\s+/gm, '')
     .replace(/(\*\*|__|~~|`|\*)/g, '').replace(/\s+/g, ' ').trim();
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
-const LABEL = { link: 'Website', file: 'File', repo: 'Repository', doc: 'Document', guide: 'Guide', tool: 'Tool', image: 'Images', other: 'Entry' };
+const LABEL = { link: 'Website', file: 'File', repo: 'Repository', doc: 'Document', guide: 'Guide', tool: 'Tool', image: 'Images', poll: 'Poll', other: 'Entry' };
 const ogImage = (src) => `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=1200&h=630&fit=cover&a=attention&output=jpg&q=82`;
 const DEFAULT_IMG = SITE ? ogImage(`${SITE}assets/imgs/home/pc/bg.webp`) : '';
 
@@ -162,7 +162,7 @@ async function main() {
   const cols = 'id,title,description,category,url,images,created_at,author:profiles!entries_author_id_fkey(handle,display_name)';
   let entries;
   try {
-    entries = await api(`entries?select=${cols}&order=sort_at.desc`);
+    entries = await api(`entries?select=${cols},poll_options&order=sort_at.desc`);
   } catch {
     entries = await api(`entries?select=${cols}&order=created_at.desc`); // database not upgraded yet
   }
@@ -200,7 +200,8 @@ async function main() {
     const label = LABEL[e.category] || 'Entry';
     const title = e.title || (e.images?.length > 1 ? 'Untitled gallery' : e.images?.length ? 'Untitled image' : label);
     const by = a.display_name || a.handle ? ` · shared by ${a.display_name || '@' + a.handle}` : '';
-    const desc = clip(plain(e.description || '') || `${label}${by} on ${NAME}`, 200);
+    const answers = e.poll_options?.length ? `Vote: ${e.poll_options.join(' · ')}` : '';
+    const desc = clip(plain(e.description || '') || answers || `${label}${by} on ${NAME}`, 200);
     const okImg = (e.images || []).find((src) => !broken[e.id]?.images?.includes(src));
     const url = `${SITE}e/${e.id}/`;
     const app = `${BASE}#/e/${e.id}`;

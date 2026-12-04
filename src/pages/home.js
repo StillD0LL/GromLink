@@ -16,6 +16,7 @@ const TILE_ART = {
   guide: 'imgs/worldview/1-3-4.webp',
   tool: 'imgs/worldview/1-3-8.webp',
   image: 'imgs/news/default.jpg',
+  poll: 'imgs/worldview/1-3-3.webp',
   other: 'imgs/worldview/pc/bg.jpg',
 };
 
