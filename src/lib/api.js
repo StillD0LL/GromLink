@@ -122,6 +122,22 @@ export async function setCommentHidden(id, hidden) {
   check(await sb.from('comments').update({ hidden }).eq('id', id));
 }
 
+/** Up to 6 other entries linking to the same domain (www. ignored), newest first. */
+export async function sameSiteEntries(url, excludeId) {
+  let host;
+  try { host = new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { return []; }
+  if (!/^[a-z0-9.-]+$/.test(host)) return [];
+  const { data, error } = await sb.from('entries').select(ENTRY)
+    .or(`url.ilike.*://${host}*,url.ilike.*://www.${host}*`)
+    .neq('id', excludeId)
+    .order('created_at', { ascending: false })
+    .limit(12);
+  if (error) throw error;
+  // the filter also matches e.g. "example.com.evil.net": keep exact host matches only
+  const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
+  return data.filter((e) => hostOf(e.url) === host).slice(0, 6);
+}
+
 export async function getEntry(id) {
   return check(await sb.from('entries').select(ENTRY).eq('id', id).maybeSingle());
 }

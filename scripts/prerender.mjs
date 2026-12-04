@@ -12,7 +12,8 @@
 // Usage: node scripts/prerender.mjs [distDir]
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { githubSnapshot } from './github-snapshot.mjs';
+import { githubSnapshot, parseGithub } from './github-snapshot.mjs';
+import { visitSite } from './site-meta.mjs';
 
 const DIST = process.argv[2] || 'dist';
 const SUPA = (process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
@@ -116,16 +117,27 @@ async function imageOk(src) {
   }
 }
 
+// Entries whose link is a site to visit (not GitHub repos, which have their own panel, and not
+// image entries, whose link is only the picture's source).
+const isSiteEntry = (e) => Boolean(e.url) && e.category !== 'image' && !parseGithub(e.url);
+
+/** { problem: {link?, images?} | null, site: sites.json record | null } */
 async function checkEntry(e) {
   const problem = {};
-  if (e.url) {
+  let site = null;
+  if (isSiteEntry(e)) {
+    const v = await visitSite(e.url, UA);
+    if (v.dead) problem.link = v.dead;
+    site = { checked_at: new Date().toISOString(), state: v.state, code: v.code, final_url: v.final_url, https: v.https, meta: v.meta || null };
+    if (site.meta?.image && !(await imageOk(site.meta.image))) site.meta.image = '';
+  } else if (e.url) {
     const bad = await checkLink(e.url);
     if (bad) problem.link = bad;
   }
   const bad = [];
   for (const src of (e.images || []).slice(0, 20)) if (!(await imageOk(src))) bad.push(src);
   if (bad.length) problem.images = bad;
-  return Object.keys(problem).length ? problem : null;
+  return { problem: Object.keys(problem).length ? problem : null, site };
 }
 
 async function pool(items, n, fn) {
@@ -176,24 +188,41 @@ async function main() {
     if (r.ok) prev = { checked: {}, broken: {}, ...(await r.json()) };
   } catch {}
 
+  // Earlier site previews and status (sites.json) from the live site.
+  let prevSites = {};
+  try {
+    const r = await fetch(`${SITE}sites.json`, { cache: 'no-store' });
+    if (r.ok) prevSites = await r.json();
+  } catch {}
+
   const now = Date.now();
   const ids = new Set(entries.map((e) => e.id));
-  const checked = Object.fromEntries(Object.entries(prev.checked || {}).filter(([id]) => ids.has(id)));
-  const broken = Object.fromEntries(Object.entries(prev.broken || {}).filter(([id]) => ids.has(id)));
+  const keep = (obj) => Object.fromEntries(Object.entries(obj || {}).filter(([id]) => ids.has(id)));
+  const checked = keep(prev.checked);
+  const broken = keep(prev.broken);
+  // a site entry whose link changed since its last visit is checked again too
+  const sites = Object.fromEntries(Object.entries(keep(prevSites)).filter(([id]) => isSiteEntry(entries.find((e) => e.id === id))));
+  const siteStale = (e) => isSiteEntry(e) && (!sites[e.id] || sites[e.id].url !== e.url);
   const due = entries
-    .filter((e) => (e.url || e.images?.length) && !(now - Date.parse(checked[e.id] || 0) < RECHECK_MS))
-    .sort((a, b) => Date.parse(checked[a.id] || 0) - Date.parse(checked[b.id] || 0))
+    .filter((e) => (e.url || e.images?.length) && (siteStale(e) || !(now - Date.parse(checked[e.id] || 0) < RECHECK_MS)))
+    .sort((a, b) => Number(siteStale(b)) - Number(siteStale(a)) || Date.parse(checked[a.id] || 0) - Date.parse(checked[b.id] || 0))
     .slice(0, MAX_CHECKS);
   if (process.env.SKIP_LINK_CHECK !== '1') {
     await pool(due, 6, async (e) => {
-      const p = await checkEntry(e);
+      const { problem, site } = await checkEntry(e);
       checked[e.id] = new Date().toISOString();
-      if (p) broken[e.id] = p;
+      if (problem) broken[e.id] = problem;
       else delete broken[e.id];
+      if (site) {
+        // a timeout says nothing about the page: keep the preview we had
+        if (!site.meta && sites[e.id]?.url === e.url) site.meta = sites[e.id].meta || null;
+        sites[e.id] = { url: e.url, ...site };
+      }
     });
-    console.log(`prerender: checked ${due.length} entries, ${Object.keys(broken).length} with problems`);
+    console.log(`prerender: checked ${due.length} entries, ${Object.keys(broken).length} with problems, ${Object.keys(sites).length} site previews`);
   }
   await writeFile(join(DIST, 'link-status.json'), JSON.stringify({ checked_at: new Date().toISOString(), broken, checked }));
+  await writeFile(join(DIST, 'sites.json'), JSON.stringify(sites));
 
   // GitHub info + latest releases for repository entries (scripts/github-snapshot.mjs).
   try {
@@ -210,7 +239,8 @@ async function main() {
     const by = a.display_name || a.handle ? ` · shared by ${a.display_name || '@' + a.handle}` : '';
     const answers = e.poll_options?.length ? `Vote: ${e.poll_options.join(' · ')}` : '';
     const desc = clip(plain(e.description || '') || answers || `${label}${by} on ${NAME}`, 200);
-    const okImg = (e.images || []).find((src) => !broken[e.id]?.images?.includes(src));
+    // the entry's own first working image, else the linked site's preview image
+    const okImg = (e.images || []).find((src) => !broken[e.id]?.images?.includes(src)) || sites[e.id]?.meta?.image;
     const url = `${SITE}e/${e.id}/`;
     const app = `${BASE}#/e/${e.id}`;
     const page = `<!doctype html>

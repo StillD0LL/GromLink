@@ -94,6 +94,7 @@ The workflow also runs **every hour**. Each run runs `scripts/prerender.mjs`, wh
 - makes a small preview page for every entry (`…/GromLink/e/<id>/`), so share links pasted into Discord, X or Reddit show the title, description and first image;
 - checks entry links and images (each entry about once a day) and saves the results, which add the **⚠ Link may be broken** flag to cards.
 - copies the current info and latest 5 releases of every GitHub repository entry into the site (`gh/`), using the workflow's own token. Visitors' browsers then don't call GitHub, so GitHub's limit of 60 calls an hour per visitor isn't a problem. Each repo is refreshed at most every 2 hours and unchanged data costs nothing (conditional requests). Entries shared since the last run fetch from GitHub directly, cached for 6 hours in the visitor's browser.
+- visits each entry link (at most once a day, new or changed links first) to read the page's preview tags and whether it answered, and writes the result to `sites.json`. The entry page and cards read that file, so visitors' browsers never fetch the sites themselves. Website previews appear after the first run, with nothing to set up.
 
 GitHub pauses scheduled workflows after 60 days with no commits. If that happens, open **Actions → Deploy to GitHub Pages → Enable workflow**.
 

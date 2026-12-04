@@ -3,7 +3,7 @@
 import { html, esc } from '../lib/dom.js';
 import {
   catById, entryTitle, wasUpdated, getEntry, deleteEntry, githubSnapshot, parseGithub, listEntries,
-  markUpdated, isAdmin, setEntryHidden, setEntryFeatured,
+  markUpdated, isAdmin, setEntryHidden, setEntryFeatured, sameSiteEntries,
 } from '../lib/api.js';
 import { configured } from '../lib/supabase.js';
 import { auth, requireAuth } from '../lib/auth.js';
@@ -16,7 +16,8 @@ import { gallery } from '../components/gallery.js';
 import { openCollectionPicker } from '../components/collectionPicker.js';
 import { pollBox } from '../components/poll.js';
 import { repoHeader, latestReleaseCard, releasesSection } from '../components/repoPanel.js';
-import { linkStatus, brokenNote } from '../lib/linkStatus.js';
+import { linkStatus, brokenNote, siteInfo } from '../lib/linkStatus.js';
+import { isSiteEntry, siteCard, siteStrip } from '../components/sitePanel.js';
 import { shareUrl, copyText, shareTargets } from '../lib/share.js';
 import { fmtDate, timeAgo, hostOf, favicon, toast, errMsg, confirmDialog, promptDialog, loading, emptyState, errorState } from '../lib/ui.js';
 
@@ -43,6 +44,7 @@ export async function entryPage(root, { params, query }) {
   const mine = auth.user?.id === e.author_id;
   const admin = isAdmin();
   const title = entryTitle(e);
+  const site = isSiteEntry(e);
   const notes = Array.isArray(e.changelog) ? e.changelog : [];
   document.title = `${title} · Abyss Archive`;
 
@@ -55,13 +57,16 @@ export async function entryPage(root, { params, query }) {
         <header class="entry__head">
           <div class="entry__chips"><span class="chip chip--${e.category}">${c.icon} ${c.label}</span>${entryFlags(e)}</div>
           <h1 class="entry__title ${e.title ? '' : 'is-untitled'}">${esc(title)}</h1>
-          ${e.url ? `<a class="entry__url" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">
+          ${e.url && !site ? `<a class="entry__url" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">
             <img src="${esc(favicon(e.url))}" alt="" onerror="this.remove()">${esc(hostOf(e.url))}<span class="muted entry__path">${esc(e.url.replace(/^https?:\/\/[^/]+/, '').slice(0, 80))}</span></a>` : ''}
+          ${site ? `<div class="site-strip-slot">${siteStrip(e, null)}</div>` : ''}
         </header>
+        <div class="site-card-slot"></div>
         <div class="gallery-slot"></div>
         <div class="poll-slot"></div>
         <div class="entry__actions">
-          ${e.url ? `<a class="btn-gold" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">${VISIT[e.category] || 'Open link'} ↗</a>` : ''}
+          ${e.url ? `<a class="btn-gold btn-visit" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc" title="${esc(e.url)}">
+            <span>${VISIT[e.category] || 'Open link'} ↗</span><small>${/^http:/i.test(e.url) ? '⚠ not secure · ' : ''}${esc(hostOf(e.url))}</small></a>` : ''}
           <button class="act act--big act--like" data-act="like" aria-pressed="false"><span class="act__ico">♥</span><span class="act__n">${e.like_count}</span><span class="act__lbl">Like</span></button>
           <button class="act act--big act--save" data-act="save" aria-pressed="false"><span class="act__ico">🔖</span><span class="act__lbl">Bookmark</span></button>
           <button class="act act--big" data-collect><span class="act__ico">＋</span><span class="act__lbl">Collection</span></button>
@@ -107,6 +112,10 @@ export async function entryPage(root, { params, query }) {
       </aside>
     </div>
     <div class="entry__comments"></div>
+    <section class="entry__same" hidden>
+      <div class="sec-head"><h2 class="sec-title">Also from ${esc(hostOf(e.url))}</h2><a class="link" href="${esc(e.url)}" target="_blank" rel="noopener nofollow ugc">Visit site ↗</a></div>
+      <div class="grid"></div>
+    </section>
     <section class="entry__more" hidden>
       <div class="sec-head"><h2 class="sec-title">More from ${esc(a.display_name || a.handle)}</h2><a class="link" href="#/u/${esc(a.handle)}">View profile →</a></div>
       <div class="grid"></div>
@@ -226,6 +235,24 @@ export async function entryPage(root, { params, query }) {
         el.querySelector('.gh-slot').innerHTML = repoHeader(s);
         el.querySelector('.rel-side-slot').innerHTML = latestReleaseCard(s);
         el.querySelector('.releases-slot').innerHTML = releasesSection(s);
+      })
+      .catch(() => {});
+  }
+
+  // ---- website entries: preview card and status from the hourly job, other entries from the same site
+  if (site) {
+    siteInfo().then((all) => {
+      const s = all[e.id]?.url === e.url ? all[e.id] : null; // ignore a check of an older link
+      if (!s) return;
+      el.querySelector('.site-strip-slot').innerHTML = siteStrip(e, s);
+      el.querySelector('.site-card-slot').innerHTML = siteCard(e, s);
+    });
+    sameSiteEntries(e.url, e.id)
+      .then((list) => {
+        if (!list.length) return;
+        const sec = el.querySelector('.entry__same');
+        sec.hidden = false;
+        renderGrid(sec.querySelector('.grid'), list);
       })
       .catch(() => {});
   }

@@ -2,12 +2,13 @@
 import { esc, plain, $$ } from '../lib/dom.js';
 import { catById, entryTitle, wasUpdated, myMarks, setLike, setBookmark, pollClosed, parseGithub, githubIndex } from '../lib/api.js';
 import { pollMini } from './poll.js';
+import { isSiteEntry } from './sitePanel.js';
 import { auth, requireAuth } from '../lib/auth.js';
 import { href } from '../lib/router.js';
 import { timeAgo, hostOf, favicon, toast, errMsg } from '../lib/ui.js';
 import { avatar } from './avatar.js';
 import { webp } from '../lib/images.js';
-import { linkStatus, brokenNote } from '../lib/linkStatus.js';
+import { linkStatus, brokenNote, siteInfoQuick } from '../lib/linkStatus.js';
 
 /** Small labels: hidden (admin/author only), featured, marked as updated. */
 export const entryFlags = (e) =>
@@ -15,7 +16,7 @@ export const entryFlags = (e) =>
   (e.featured_at ? '<span class="flag flag--featured">★ Featured</span>' : '') +
   (wasUpdated(e) ? `<span class="flag flag--updated" title="Marked as updated ${esc(timeAgo(e.bumped_at))}">Updated</span>` : '');
 
-export function entryCard(e) {
+export function entryCard(e, sites = {}) {
   const c = catById(e.category);
   const a = e.author || {};
   // plain-text preview: drop Markdown syntax, keep link text
@@ -33,13 +34,17 @@ export function entryCard(e) {
       : e.category === 'poll'
         ? `<span class="card__host">${pollClosed(e) ? 'Closed' : 'Open'} poll</span>`
         : `<span class="card__host">Written here</span>`;
-  const cover = imgs.length
-    ? `<div class="card__cover"><img src="${esc(webp(imgs[0], 640))}" data-src="${esc(imgs[0])}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">${
+  // no pictures of its own: show the linked site's preview image (from the hourly job), if any
+  const site = sites[e.id];
+  const siteImg = !imgs.length && isSiteEntry(e) && site?.url === e.url ? site.meta?.image : '';
+  const coverSrc = imgs[0] || siteImg;
+  const cover = coverSrc
+    ? `<div class="card__cover ${siteImg ? 'card__cover--site' : ''}"><img src="${esc(webp(coverSrc, 640))}" data-src="${esc(coverSrc)}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">${
         imgs.length > 1 ? `<span class="card__count">🖼 ${imgs.length}</span>` : ''
       }</div>`
     : '';
   return `
-  <article class="card ${imgs.length ? 'card--img' : ''} ${e.hidden ? 'card--hidden' : ''}" data-id="${e.id}" data-cat="${e.category}">
+  <article class="card ${coverSrc ? 'card--img' : ''} ${e.hidden ? 'card--hidden' : ''}" data-id="${e.id}" data-cat="${e.category}">
     <a class="card__link" href="#/e/${e.id}" aria-label="${esc(entryTitle(e))}"></a>
     ${cover}
     <header class="card__head">
@@ -65,7 +70,8 @@ export function entryCard(e) {
 
 /** Render entries into a grid element and wire toggles. Appends when append=true. */
 export async function renderGrid(grid, entries, { append = false } = {}) {
-  const htmlStr = entries.map(entryCard).join('');
+  const sites = await siteInfoQuick(); // site preview images for cards without their own
+  const htmlStr = entries.map((e) => entryCard(e, sites)).join('');
   if (append) grid.insertAdjacentHTML('beforeend', htmlStr);
   else grid.innerHTML = htmlStr;
   if (!grid.dataset.wired) {
