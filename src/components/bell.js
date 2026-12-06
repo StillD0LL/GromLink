@@ -42,6 +42,11 @@ export function bell() {
             <span><b>${esc(n.actor?.display_name || n.actor?.handle || 'Someone')}</b> ${TEXT[n.kind] || ''}${n.entry ? ` <i>${esc(entryTitle(n.entry))}</i>` : ''}
             <small class="muted">${timeAgo(n.created_at)}</small></span></a></li>`).join('')
         : '<li class="muted bell__empty">Nothing yet. Replies, mentions, likes and new followers show up here.</li>';
+      // seeing the list counts as reading it: clear the badge (new ones stay highlighted until next open)
+      if (rows.some((n) => !n.read_at)) {
+        setCount(0);
+        markAllRead().catch(refresh);
+      }
     } catch (e) {
       listEl.innerHTML = `<li class="muted bell__empty">${esc(errMsg(e))}</li>`;
     }
