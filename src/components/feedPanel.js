@@ -2,8 +2,7 @@
 // Pictures load straight from the address the feed gives (no proxy, nothing stored here), with
 // no referrer so sites that block other sites' pages still show them.
 import { esc } from '../lib/dom.js';
-import { timeAgo, hostOf, fmtDate, toast } from '../lib/ui.js';
-import { copyText } from '../lib/share.js';
+import { timeAgo, hostOf, fmtDate } from '../lib/ui.js';
 
 const ext = 'target="_blank" rel="noopener nofollow ugc"';
 const FIRST = 10;
@@ -41,24 +40,25 @@ function stateLine(d) {
   return `<span class="is-ok">● Updated every hour</span> · ${[checked, changed].filter(Boolean).join(' · ')}`;
 }
 
-/** The feed section for an entry page. d: feeds/<id>.json, or null before the first read. */
+/**
+ * The feed section for an entry page. d: feeds/<id>.json, or null before the first read.
+ * The feed's address, name and site are private (an address can hold a password or key), so
+ * none of them is shown or offered to copy.
+ */
 export function feedPanel(e, d) {
-  const items = d?.url === e.url ? d.items || [] : [];
-  const data = d?.url === e.url ? d : null;
-  const site = safeLink(data?.site_url);
+  const data = d && Array.isArray(d.items) ? d : null;
+  const items = data?.items || [];
   const el = document.createElement('section');
   el.className = `feed ${e.spoiler ? 'is-spoiler' : ''}`;
   el.innerHTML = `
     <header class="feed__head">
       <span class="feed__ico" aria-hidden="true">📡</span>
       <div class="feed__ttl">
-        <b>${esc(data?.title || hostOf(e.url))}</b>
+        <b>Latest posts</b>
         <small>${stateLine(data)}</small>
       </div>
       <span class="feed__tools">
         ${e.spoiler && items.length ? '<button type="button" class="btn btn--ghost btn--sm" data-reveal>⚠ Spoiler · show pictures</button>' : ''}
-        <button type="button" class="btn btn--ghost btn--sm" data-copy-feed title="Paste it into your own feed reader">⧉ Feed address</button>
-        ${site ? `<a class="btn btn--ghost btn--sm" href="${esc(site)}" ${ext}>Visit site ↗</a>` : ''}
       </span>
     </header>
     ${items.length ? `<ol class="feed__list">${items.slice(0, FIRST).map(post).join('')}</ol>
@@ -67,9 +67,6 @@ export function feedPanel(e, d) {
   el.querySelector('[data-more]')?.addEventListener('click', (ev) => {
     el.querySelector('.feed__list').insertAdjacentHTML('beforeend', items.slice(FIRST).map(post).join(''));
     ev.currentTarget.remove();
-  });
-  el.querySelector('[data-copy-feed]').addEventListener('click', async () => {
-    toast((await copyText(data?.feed_url || e.url)) ? 'Feed address copied' : 'Could not copy the address', 'info');
   });
   el.querySelector('[data-reveal]')?.addEventListener('click', (ev) => {
     el.classList.remove('is-spoiler');

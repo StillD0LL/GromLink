@@ -1,6 +1,6 @@
 // Create or edit an entry.
 import { html, esc } from '../lib/dom.js';
-import { CATEGORIES, getEntry, saveEntry, githubRepo, parseGithub } from '../lib/api.js';
+import { CATEGORIES, getEntry, getFeedSource, saveEntry, githubRepo, parseGithub } from '../lib/api.js';
 import { configured } from '../lib/supabase.js';
 import { auth, requireAuth } from '../lib/auth.js';
 import { go } from '../lib/router.js';
@@ -28,6 +28,8 @@ export async function submitPage(root, { params }) {
     if (!e) return (root.innerHTML = `<div class="wrap page-pad">${emptyState('Entry not found.')}</div>`);
     if (e.author_id !== auth.user.id) return (root.innerHTML = `<div class="wrap page-pad">${emptyState('You can only edit your own entries.')}</div>`);
     entry = e;
+    // a feed's address is kept privately (only its author and admins can read it)
+    if (e.category === 'feed') entry = { ...e, url: await getFeedSource(e.id).catch(() => '') };
   }
   const editing = Boolean(params.id);
   const wasPoll = entry.category === 'poll';
@@ -117,7 +119,7 @@ export async function submitPage(root, { params }) {
     const has = pics.value.length > 0 && !feed; // a feed always needs its address
     const poll = form.category.value === 'poll';
     el.querySelector('[data-url-hint]').textContent = feed
-      ? 'Paste the feed’s address (RSS, Atom or JSON Feed). A site’s home page works too if it advertises a feed. Its newest posts are read every hour; pictures show from their own addresses.'
+      ? 'Paste the feed’s address (RSS, Atom or JSON Feed). A site’s home page works too if it advertises a feed. Its newest posts are read every hour; pictures show from their own addresses. The address is kept private: only you and admins can see it, so a feed link with a password or key stays safe.'
       : 'Files must be hosted elsewhere (Google Drive, Mega, GitHub Releases, Nexus…). Paste the page or download link.';
     const textOnly = TEXT_ONLY.includes(form.category.value);
     el.querySelector('[data-url-req]').hidden = has || textOnly || poll;

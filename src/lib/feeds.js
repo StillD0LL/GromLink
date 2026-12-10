@@ -1,6 +1,7 @@
 // Feed entries' posts, read every hour by the deploy job (scripts/feeds.mjs):
-//   feeds/index.json   { "<entry id>": { url, checked_at, changed_at, state, title, count, newest: { title, date, image } } }
-//   feeds/<id>.json    { url, feed_url, checked_at, changed_at, state, error?, title, site_url, items: [ … ] }
+//   feeds/index.json   { "<entry id>": { src, checked_at, changed_at, state, count, newest: { title, date, image } } }
+//   feeds/<id>.json    { src, checked_at, changed_at, state, error?, items: [ … ] }
+// Neither holds the feed's address, name or site: those are private (supabase feed_sources).
 // Both are empty / null when missing (local dev, or before the first run after the entry was added).
 import { BASE } from './dom.js';
 

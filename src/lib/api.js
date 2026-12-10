@@ -163,8 +163,27 @@ export async function saveEntry(fields, id) {
   const caps = (fields.captions || []).slice(0, row.images.length).map((c) => (c || '').replace(/\s+/g, ' ').trim().slice(0, 200));
   if (caps.some(Boolean) || fields.hadCaptions) row.image_captions = caps.some(Boolean) ? caps : [];
   if (fields.spoiler || fields.wasSpoiler) row.spoiler = !!fields.spoiler;
-  if (id) return check(await sb.from('entries').update(row).eq('id', id).select('id').single());
-  return check(await sb.from('entries').insert({ ...row, author_id: auth.user.id }).select('id').single());
+  // A feed's address is private: it goes to feed_sources (readable only by the author and
+  // admins), never to the public entries table.
+  const feedUrl = fields.category === 'feed' ? row.url : '';
+  if (fields.category === 'feed') row.url = '';
+  const saved = id
+    ? check(await sb.from('entries').update(row).eq('id', id).select('id').single())
+    : check(await sb.from('entries').insert({ ...row, author_id: auth.user.id }).select('id').single());
+  if (feedUrl) {
+    const { error } = await sb.from('feed_sources').upsert({ entry_id: saved.id, url: feedUrl, updated_at: new Date().toISOString() });
+    if (error) {
+      if (!id) await sb.from('entries').delete().eq('id', saved.id); // don't leave a feed without its address
+      throw error;
+    }
+  }
+  return saved;
+}
+
+/** A feed entry's private address: only its author and admins can read it ('' otherwise). */
+export async function getFeedSource(entryId) {
+  const { data } = await sb.from('feed_sources').select('url').eq('entry_id', entryId).maybeSingle();
+  return data?.url || '';
 }
 
 // ---------- polls ----------

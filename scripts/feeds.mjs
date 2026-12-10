@@ -3,10 +3,16 @@
 // Only text and image *addresses* are kept: no image is downloaded, copied or re-hosted. The site
 // shows each picture straight from where the feed points.
 //
+// Feed addresses are private (they can hold a password or key): they come from the
+// feed_sources table, read with the service role key (SUPABASE_SERVICE_ROLE_KEY), and are never
+// written out. Neither is the feed a page points to, nor the feed's own name or site address. Anything in
+// the posts that carries a piece of the address (a token in a link…) is removed.
+//
 // Writes, under dist/feeds/:
-//   <entry id>.json  { url, feed_url, checked_at, changed_at, state, code?, title, site_url, items: [ … ] }
-//   index.json       { "<entry id>": { url, feed_url, checked_at, changed_at, state, title, count,
-//                                       newest: { title, date, image } | null, etag?, modified? } }
+//   <entry id>.json  { src, checked_at, changed_at, state, code?, items: [ … ] }
+//   index.json       { "<entry id>": { src, checked_at, changed_at, state, count,
+//                                       newest: { title, date, image } | null, direct?, etag?, modified? } }
+// src is a keyed fingerprint of the address, so a changed address starts over.
 // Each item: { id, title, link, date, author, summary, images: [ up to 4 ] }
 //
 // Every feed is read each run (conditional requests, so an unchanged feed costs one tiny reply).
@@ -14,6 +20,7 @@
 // the posts from the last good read stay, with state 'error'.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createHmac } from 'node:crypto';
 
 const MAX_ITEMS = 30;
 const MAX_IMAGES = 4;
@@ -223,12 +230,23 @@ function decodeBody(buf, contentType) {
 async function get(url, ua, { etag, modified } = {}) {
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), TIMEOUT_MS);
+  // fetch() refuses addresses with a user name and password in them: send those as Basic auth
+  let auth = '';
+  try {
+    const u = new URL(url);
+    if (u.username || u.password) {
+      auth = 'Basic ' + Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64');
+      u.username = u.password = '';
+      url = u.href;
+    }
+  } catch {}
   try {
     const r = await fetch(url, {
       redirect: 'follow',
       signal: ac.signal,
       headers: {
         'User-Agent': ua,
+        ...(auth && { Authorization: auth }),
         Accept: 'application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.5, */*;q=0.3',
         ...(etag && { 'If-None-Match': etag }),
         ...(modified && { 'If-Modified-Since': modified }),
@@ -246,27 +264,25 @@ async function get(url, ua, { etag, modified } = {}) {
 }
 
 /**
- * Read one feed. prev is its index record (for the feed address found earlier and the
- * conditional-request headers), canReuse says whether the old posts are still on hand.
+ * Read one feed. cond holds the conditional-request headers from the last read (only when the
+ * address is the feed itself and the old posts are still on hand). The feed a web page points to
+ * is looked up again every time rather than remembered, because it is never published.
+ * direct: the address was the feed itself (not a page advertising one).
  */
-export async function readFeed(url, ua, prev, canReuse) {
-  const feedUrl = prev?.url === url && prev.feed_url ? prev.feed_url : url;
-  let r = await get(feedUrl, ua, canReuse && prev?.url === url ? { etag: prev.etag, modified: prev.modified } : {});
-  if (r.status === 304) return { unchanged: true, feed_url: feedUrl };
-  if (r.status !== 200) return { error: r.status ? `HTTP ${r.status}` : r.error, code: r.status || null, feed_url: feedUrl };
-  let feed = parseFeed(r.text, r.final || feedUrl);
-  let found = feedUrl;
-  if (!feed) {
-    // a web page: follow the feed it advertises, once
-    const alt = findFeedLink(r.text, r.final || feedUrl);
-    if (!alt) return { error: 'not a feed', feed_url: feedUrl };
-    r = await get(alt, ua);
-    if (r.status !== 200) return { error: r.status ? `HTTP ${r.status}` : r.error, code: r.status || null, feed_url: feedUrl };
-    feed = parseFeed(r.text, r.final || alt);
-    if (!feed) return { error: 'not a feed', feed_url: feedUrl };
-    found = alt;
-  }
-  return { feed, feed_url: found, etag: r.etag, modified: r.modified };
+export async function readFeed(url, ua, cond) {
+  let r = await get(url, ua, cond || {});
+  if (r.status === 304) return { unchanged: true, direct: true };
+  if (r.status !== 200) return { error: r.status ? `HTTP ${r.status}` : r.error, code: r.status || null };
+  let feed = parseFeed(r.text, r.final || url);
+  if (feed) return { feed, direct: true, etag: r.etag, modified: r.modified };
+  // a web page: follow the feed it advertises, once
+  const alt = findFeedLink(r.text, r.final || url);
+  if (!alt) return { error: 'not a feed' };
+  r = await get(alt, ua);
+  if (r.status !== 200) return { error: r.status ? `HTTP ${r.status}` : r.error, code: r.status || null };
+  feed = parseFeed(r.text, r.final || alt);
+  if (!feed) return { error: 'not a feed' };
+  return { feed, direct: false, secrets: secretParts(alt) };
 }
 
 // New posts first; posts that dropped off the feed stay, newest first, up to MAX_ITEMS.
@@ -283,10 +299,82 @@ export function mergeItems(fresh, old = []) {
   return all.slice(0, MAX_ITEMS);
 }
 
-export async function feedSnapshot({ entries, dist, site, ua }) {
-  const feeds = entries.filter((e) => e.category === 'feed' && e.url).slice(0, MAX_FEEDS);
+// ---------- keeping the address private ----------
+
+/**
+ * Pieces of a feed address that may be a password, key or token: the user name and password,
+ * query values of 6+ characters, and long random-looking path segments.
+ */
+export function secretParts(url) {
+  const out = new Set();
+  let u;
+  try { u = new URL(url); } catch { return []; }
+  if (u.password) out.add(decodeURIComponent(u.password));
+  if (u.username.length >= 6) out.add(decodeURIComponent(u.username)); // short ones ("user") are common words
+  for (const [, v] of u.searchParams) if (v.length >= 6) out.add(v);
+  for (const seg of u.pathname.split('/')) {
+    const s = decodeURIComponent(seg).replace(/\.(rss|xml|atom|json)$/i, '');
+    if (/^[A-Za-z0-9_-]{16,}$/.test(s)) out.add(s);
+  }
+  return [...out];
+}
+
+/**
+ * The feed with anything that carries a secret from its address removed: links and pictures
+ * containing one are dropped, and the text has it blanked out.
+ */
+export function scrubFeed(feed, secrets) {
+  if (!secrets.length) return feed;
+  const has = (s) => {
+    const v = String(s || '');
+    let d = v;
+    try { d = decodeURIComponent(v); } catch {}
+    return secrets.some((x) => v.includes(x) || d.includes(x));
+  };
+  const blank = (s) => secrets.reduce((t, x) => t.split(x).join('…'), String(s || ''));
+  return {
+    ...feed,
+    title: blank(feed.title),
+    items: feed.items.map((i) => ({
+      ...i,
+      id: has(i.id) ? '' : i.id,
+      title: blank(i.title),
+      author: blank(i.author),
+      summary: blank(i.summary),
+      link: has(i.link) ? '' : i.link,
+      images: i.images.filter((x) => !has(x)),
+    })),
+  };
+}
+
+/** A short fingerprint of the address (keyed, so it can't be guessed back), to notice when it changes. */
+export const srcTag = (url, key) => createHmac('sha256', key || 'feeds').update(url).digest('hex').slice(0, 16);
+
+/**
+ * The private addresses (entry id → url) from the feed_sources table, read with the service
+ * role key. Never written anywhere public.
+ */
+export async function feedSources(supa, serviceKey) {
+  // New secret keys (sb_secret_…) go in the apikey header only (they aren't JWTs); a legacy
+  // service_role key (a JWT, eyJ…) is also sent as the bearer token.
+  const legacy = !serviceKey.startsWith('sb_');
+  const r = await fetch(`${supa}/rest/v1/feed_sources?select=entry_id,url`, {
+    headers: { apikey: serviceKey, ...(legacy && { Authorization: `Bearer ${serviceKey}` }), Range: '0-999', 'Range-Unit': 'items' },
+  });
+  if (!r.ok) throw new Error(`feed_sources: HTTP ${r.status}`);
+  return Object.fromEntries((await r.json()).map((x) => [x.entry_id, x.url]));
+}
+
+export async function feedSnapshot({ entries, dist, site, ua, supa, serviceKey }) {
   const dir = join(dist, 'feeds');
   await mkdir(dir, { recursive: true });
+  if (!serviceKey) {
+    console.log('feeds: SUPABASE_SERVICE_ROLE_KEY is not set, so feed addresses (kept private) cannot be read; skipping');
+    await writeFile(join(dir, 'index.json'), '{}');
+    return {};
+  }
+  const sources = await feedSources(supa, serviceKey);
+  const feeds = entries.filter((e) => e.category === 'feed' && sources[e.id]).map((e) => ({ id: e.id, url: sources[e.id] })).slice(0, MAX_FEEDS);
 
   let prev = {};
   try {
@@ -309,38 +397,40 @@ export async function feedSnapshot({ entries, dist, site, ua }) {
     while (i < feeds.length) {
       const e = feeds[i++];
       const p = prev[e.id];
-      const old = p ? await prevFile(e.id) : null;
-      const same = old && old.url === e.url; // posts read from this same link before
+      const src = srcTag(e.url, serviceKey);
+      const old = p?.src === src ? await prevFile(e.id) : null;
+      const same = Boolean(old && old.src === src); // posts read from this same address before
       const now = new Date().toISOString();
-      const res = await readFeed(e.url, ua, p, same);
+      const res = await readFeed(e.url, ua, same && p.direct ? { etag: p.etag, modified: p.modified } : null);
       let data;
       if (res.unchanged && same) {
         unchanged++;
         data = { ...old, checked_at: now, state: 'ok', error: undefined, code: undefined };
       } else if (res.feed) {
         ok++;
-        const items = mergeItems(res.feed.items, same ? old.items : []);
+        // the address (and the feed a page points to) may hold a key: keep it out of everything published
+        const feed = scrubFeed(res.feed, [...secretParts(e.url), ...(res.secrets || [])]);
+        const items = mergeItems(feed.items, same ? old.items : []);
         const changed = !same || JSON.stringify(items) !== JSON.stringify(old.items);
-        data = {
-          url: e.url, feed_url: res.feed_url, checked_at: now, changed_at: changed ? now : old.changed_at || now,
-          state: 'ok', title: res.feed.title, site_url: res.feed.site_url, items,
-        };
+        data = { src, checked_at: now, changed_at: changed ? now : old.changed_at || now, state: 'ok', items };
       } else {
         failed++;
         data = {
-          ...(same ? old : { url: e.url, title: '', site_url: '', items: [], changed_at: null }),
-          feed_url: res.feed_url || e.url, checked_at: now, state: 'error', error: res.error || 'error', code: res.code ?? null,
+          ...(same ? old : { src, items: [], changed_at: null }),
+          checked_at: now, state: 'error', error: res.error || 'error', code: res.code ?? null,
         };
       }
       await writeFile(join(dir, `${e.id}.json`), JSON.stringify(data));
       const top = data.items[0];
+      // only keep the headers when we still have what they refer to, and only for direct feeds
+      const keep = res.feed ? res.direct : res.unchanged;
       index[e.id] = {
-        url: e.url, feed_url: data.feed_url, checked_at: data.checked_at, changed_at: data.changed_at, state: data.state,
-        title: data.title, count: data.items.length,
+        src, checked_at: data.checked_at, changed_at: data.changed_at, state: data.state,
+        count: data.items.length,
         newest: top ? { title: top.title, date: top.date, image: data.items.find((x) => x.images.length)?.images[0] || '' } : null,
-        // only keep the headers when we still have what they refer to
-        etag: res.feed ? res.etag || undefined : res.unchanged ? p?.etag : undefined,
-        modified: res.feed ? res.modified || undefined : res.unchanged ? p?.modified : undefined,
+        direct: keep || undefined,
+        etag: keep ? (res.feed ? res.etag : p?.etag) || undefined : undefined,
+        modified: keep ? (res.feed ? res.modified : p?.modified) || undefined : undefined,
       };
     }
   }));

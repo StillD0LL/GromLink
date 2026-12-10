@@ -58,7 +58,10 @@ export function entryCard(e, sites = {}, feeds = {}) {
       .replace(/(\*\*|__|~~|`|\*)/g, ''),
   ).slice(0, 180);
   const imgs = e.images || [];
-  const host = e.url
+  // a feed's address and source are private: show how many posts it has instead of its host
+  const host = e.category === 'feed'
+    ? `<span class="card__host">📡 ${feeds[e.id]?.count ? `${feeds[e.id].count} post${feeds[e.id].count === 1 ? '' : 's'}` : 'Feed'}</span>`
+    : e.url
     ? `<span class="card__host"><img src="${esc(favicon(e.url))}" alt="" loading="lazy" onerror="this.remove()">${esc(hostOf(e.url))}</span>`
     : imgs.length
       ? `<span class="card__host">${imgs.length} image${imgs.length === 1 ? '' : 's'}</span>`
@@ -69,7 +72,7 @@ export function entryCard(e, sites = {}, feeds = {}) {
   const site = sites[e.id];
   const siteImg = !imgs.length && isSiteEntry(e) && site?.url === e.url ? site.meta?.image : '';
   // feeds: the newest post's picture (from the hourly feed reader)
-  const feed = e.category === 'feed' && feeds[e.id]?.url === e.url ? feeds[e.id] : null;
+  const feed = e.category === 'feed' ? feeds[e.id] || null : null;
   const feedImg = !imgs.length && /^https:\/\//i.test(feed?.newest?.image || '') ? feed.newest.image : '';
   const coverSrc = imgs[0] || siteImg || feedImg;
   const cover = feedImg && !imgs.length

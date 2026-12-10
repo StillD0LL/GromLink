@@ -7,9 +7,11 @@
 //  4. checks entry links and images and writes dist/link-status.json, which the site uses
 //     for its "Link may be broken" flags. Each entry is re-checked at most once a day
 //     (earlier results are carried over from the live site), at most 300 per run;
-//  5. reads Feed entries' RSS / Atom / JSON feeds and writes dist/feeds/ (scripts/feeds.mjs).
+//  5. reads Feed entries' RSS / Atom / JSON feeds and writes dist/feeds/ (scripts/feeds.mjs). Their
+//     addresses are private: read with SUPABASE_SERVICE_ROLE_KEY, never written out.
 //
-// Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SITE_URL (e.g. https://user.github.io/GromLink/)
+// Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SITE_URL (e.g. https://user.github.io/GromLink/),
+//      SUPABASE_SERVICE_ROLE_KEY (a secret: only to read Feed entries' private addresses)
 // Usage: node scripts/prerender.mjs [distDir]
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -237,7 +239,7 @@ async function main() {
   // Feed entries: newest posts, read every run (scripts/feeds.mjs). Only text and image addresses.
   let feeds = {};
   try {
-    feeds = await feedSnapshot({ entries, dist: DIST, site: SITE, ua: UA });
+    feeds = await feedSnapshot({ entries, dist: DIST, site: SITE, ua: UA, supa: SUPA, serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '' });
   } catch (err) {
     console.error('feed snapshot failed:', err);
   }
@@ -254,7 +256,7 @@ async function main() {
     // spoiler / sensitive entries show the site's default art instead
     const okImg = e.spoiler ? '' : (e.images || []).find((src) => !broken[e.id]?.images?.includes(src)) || sites[e.id]?.meta?.image;
     // feeds: the newest post's picture, straight from its own address (never through the proxy)
-    const feedImg = e.spoiler || okImg || feeds[e.id]?.url !== e.url ? '' : feeds[e.id]?.newest?.image || '';
+    const feedImg = e.spoiler || okImg ? '' : feeds[e.id]?.newest?.image || '';
     const url = `${SITE}e/${e.id}/`;
     const app = `${BASE}#/e/${e.id}`;
     const page = `<!doctype html>
