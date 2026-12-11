@@ -88,7 +88,7 @@ Without `.env.local` the site still runs as a read-only preview with a banner.
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
    Then under **Secrets → New repository secret** (a *secret*, never a variable), add
-   - `SUPABASE_SERVICE_ROLE_KEY`: a **secret key** (`sb_secret_…`) from Supabase → Project Settings → API Keys. Create one there named e.g. `github-actions`, so you can revoke it on its own. The legacy `service_role` key (`eyJ…`, under *Legacy API keys*) also works. Only the hourly job uses it, to read **Feed** entries' addresses, which are private: a feed link can hold a password or key, so only the entry's author and admins can see it (`feed_sources` table). Without this secret, feeds are not read. Never put this key in a `VITE_` variable or `.env.local`, because those end up in the public site.
+   - `GH_ACTIONS`: a **secret key** (`sb_secret_…`) from Supabase → Project Settings → API Keys. Create one there named e.g. `gh_actions`, so you can revoke it on its own. The legacy `service_role` key (`eyJ…`, under *Legacy API keys*) also works. Only the hourly job uses it, to read **Feed** entries' addresses, which are private: a feed link can hold a password or key, so only the entry's author and admins can see it (`feed_sources` table). Without this secret, feeds are not read. Never put this key in a `VITE_` variable or `.env.local`, because those end up in the public site.
 2. **Settings → Pages → Source: GitHub Actions** (already used by `.github/workflows/deploy.yml`).
 3. Push to `main`. The workflow builds with those variables and publishes the site.
 
