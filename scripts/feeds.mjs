@@ -374,7 +374,9 @@ export async function feedSnapshot({ entries, dist, site, ua, supa, serviceKey }
     return {};
   }
   const sources = await feedSources(supa, serviceKey);
-  const feeds = entries.filter((e) => e.category === 'feed' && sources[e.id]).map((e) => ({ id: e.id, url: sources[e.id] })).slice(0, MAX_FEEDS);
+  const missing = entries.filter((e) => e.category === 'feed' && !sources[e.id]);
+  console.log(`feeds: ${Object.keys(sources).length} private addresses; ${missing.length} feed entr${missing.length === 1 ? 'y has' : 'ies have'} none${missing.length ? ` (${missing.map((e) => e.id).join(', ')})` : ''}`);
+  const feeds =entries.filter((e) => e.category === 'feed' && sources[e.id]).map((e) => ({ id: e.id, url: sources[e.id] })).slice(0, MAX_FEEDS);
 
   let prev = {};
   try {
