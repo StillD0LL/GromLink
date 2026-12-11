@@ -87,8 +87,6 @@ Without `.env.local` the site still runs as a read-only preview with a banner.
 1. In the GitHub repo: **Settings → Secrets and variables → Actions → Variables → New repository variable**, add
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
-   Then under **Secrets → New repository secret** (a *secret*, never a variable), add
-   - `GH_ACTIONS`: a **secret key** (`sb_secret_…`) from Supabase → Project Settings → API Keys. Create one there named e.g. `gh_actions`, so you can revoke it on its own. The legacy `service_role` key (`eyJ…`, under *Legacy API keys*) also works. Only the hourly job uses it, to read **Feed** entries' addresses, which are private: a feed link can hold a password or key, so only the entry's author and admins can see it (`feed_sources` table). Without this secret, feeds are not read. Never put this key in a `VITE_` variable or `.env.local`, because those end up in the public site.
 2. **Settings → Pages → Source: GitHub Actions** (already used by `.github/workflows/deploy.yml`).
 3. Push to `main`. The workflow builds with those variables and publishes the site.
 
@@ -97,7 +95,6 @@ The workflow also runs **every hour**. Each run runs `scripts/prerender.mjs`, wh
 - checks entry links and images (each entry about once a day) and saves the results, which add the **⚠ Link may be broken** flag to cards.
 - copies the current info and latest 5 releases of every GitHub repository entry into the site (`gh/`), using the workflow's own token. Visitors' browsers then don't call GitHub, so GitHub's limit of 60 calls an hour per visitor isn't a problem. Each repo is refreshed at most every 2 hours and unchanged data costs nothing (conditional requests). Entries shared since the last run fetch from GitHub directly, cached for 6 hours in the visitor's browser.
 - visits each entry link (at most once a day, new or changed links first) to read the page's preview tags and whether it answered, and writes the result to `sites.json`. The entry page and cards read that file, so visitors' browsers never fetch the sites themselves. Website previews appear after the first run, with nothing to set up.
-- reads every **Feed** entry's RSS, Atom or JSON feed and saves its newest 30 posts (titles, links, dates, short summaries and picture *addresses*) under `feeds/`. Pictures are never downloaded or stored: the site shows them straight from their own address. Posts that drop off a short feed are kept; if a feed can't be read, the posts from the last good read stay up with a warning. The feed's address, the feed a page points to, and the feed's name and site are never written out, and post links or pictures that contain a piece of the address (a token, say) are dropped.
 
 GitHub pauses scheduled workflows after 60 days with no commits. If that happens, open **Actions → Deploy to GitHub Pages → Enable workflow**.
 

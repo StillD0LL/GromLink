@@ -157,44 +157,26 @@ alter table public.entries drop constraint if exists entries_link_or_images;
 alter table public.entries alter column url set default '';
 alter table public.entries alter column title set default '';
 
--- Feed entries' addresses are private: a feed's link can carry a password or token
--- (https://user:pass@…, ?key=…), so it lives here, readable only by the entry's author and
--- admins (policies below), never in the public entries table. The hourly job reads it with the
--- service role key. Feed entries keep entries.url empty.
-create table if not exists public.feed_sources (
-  entry_id   uuid primary key references public.entries (id) on delete cascade,
-  url        text not null check (url ~* '^https?://[^\s]+$' and char_length(url) <= 1000),
-  updated_at timestamptz not null default now()
-);
--- Move the addresses of feeds made before this table existed (without touching edit dates).
-do $$
-declare guarded boolean := exists (select 1 from pg_trigger where tgname = 'entries_guard' and tgrelid = 'public.entries'::regclass);
-begin
-  insert into public.feed_sources (entry_id, url)
-    select id, url from public.entries where category = 'feed' and url <> ''
-    on conflict (entry_id) do nothing;
-  if guarded then execute 'alter table public.entries disable trigger entries_guard'; end if;
-  update public.entries set url = '' where category = 'feed' and url <> '';
-  if guarded then execute 'alter table public.entries enable trigger entries_guard'; end if;
-end $$;
+-- The Feed entry type was removed: delete any Feed entries (their likes, comments and so on
+-- go with them) and the table that held their private addresses, which are never made public.
+delete from public.entries where category = 'feed';
+drop table if exists public.feed_sources;
 -- Titles: 3-120 characters, except image entries, where the title is optional.
 alter table public.entries add constraint entries_title_check
   check (char_length(title) <= 120 and (char_length(title) >= 3 or (category = 'image' and title = '')));
 alter table public.entries add constraint entries_url_check
   check (url = '' or (url ~* '^https?://[^\s]+$' and char_length(url) <= 1000));
 alter table public.entries add constraint entries_category_check
-  check (category in ('link', 'file', 'repo', 'doc', 'guide', 'tool', 'image', 'poll', 'feed', 'other'));
+  check (category in ('link', 'file', 'repo', 'doc', 'guide', 'tool', 'image', 'poll', 'other'));
 alter table public.entries add constraint entries_images_check
   check (cardinality(images) <= 20 and public.all_http_urls(images));
 alter table public.entries add constraint entries_captions_check
   check (cardinality(image_captions) <= cardinality(images));
 -- Every entry needs a link or images, except documents and guides, which can be
 -- written entirely in the description (it must then not be empty), and polls.
--- Feeds keep their address in feed_sources (private), so their url here is always empty.
 alter table public.entries add constraint entries_link_or_images
-  check ((url <> '' or cardinality(images) > 0 or category in ('poll', 'feed')
-          or (category in ('doc', 'guide') and char_length(btrim(description)) > 0))
-         and (category <> 'feed' or url = ''));
+  check (url <> '' or cardinality(images) > 0 or category = 'poll'
+         or (category in ('doc', 'guide') and char_length(btrim(description)) > 0));
 -- Polls have 2-10 answers; other entries have none.
 alter table public.entries add constraint entries_poll_check
   check (case when category = 'poll' then cardinality(poll_options) between 2 and 10 and public.poll_options_ok(poll_options)
@@ -301,7 +283,7 @@ create or replace function public.entry_search_text(e public.entries)
 returns text language sql stable security definer set search_path = public as $$
   select lower(concat_ws(' ',
     e.title, array_to_string(e.tags, ' '), e.description,
-    case when e.category <> 'feed' then e.url end, -- feed addresses are private
+    e.url,
     array_to_string(e.poll_options, ' '),
     case e.category
       when 'link'  then 'website link site page'
@@ -311,7 +293,6 @@ returns text language sql stable security definer set search_path = public as $$
       when 'guide' then 'guide tutorial walkthrough'
       when 'tool'  then 'tool app utility'
       when 'image' then 'image images picture gallery art'
-      when 'feed'  then 'feed feeds rss atom news updates'
       when 'poll'  then 'poll polls vote survey question'
       else 'other' end,
     (select concat_ws(' ', p.handle, p.display_name) from public.profiles p where p.id = e.author_id)
@@ -365,14 +346,6 @@ begin
   -- images: trimmed, no blanks, no duplicates, original order kept. Each caption stays with
   -- its image: one line, at most 200 characters; no captions at all when every one is empty.
   new.url := trim(coalesce(new.url, ''));
-  -- a feed's address is private (feed_sources), never stored in this public table
-  if new.category = 'feed' then
-    new.url := '';
-  end if;
-  -- no longer a feed: forget its address
-  if tg_op = 'UPDATE' and old.category = 'feed' and new.category <> 'feed' then
-    delete from public.feed_sources where entry_id = new.id;
-  end if;
   new.title := trim(coalesce(new.title, ''));
   select coalesce(array_agg(u order by p), '{}'), coalesce(array_agg(c order by p), '{}')
     into new.images, new.image_captions
@@ -826,22 +799,6 @@ create policy "comments self insert" on public.comments for insert with check (a
 create policy "comments self delete" on public.comments for delete using (auth.uid() = author_id or public.is_admin());
 create policy "comments admin hide"  on public.comments for update using (public.is_admin()) with check (public.is_admin());
 
--- Feed addresses: only the entry's author and admins can read or change them.
-alter table public.feed_sources enable row level security;
-drop policy if exists "feed sources owner read"   on public.feed_sources;
-drop policy if exists "feed sources owner insert" on public.feed_sources;
-drop policy if exists "feed sources owner update" on public.feed_sources;
-drop policy if exists "feed sources owner delete" on public.feed_sources;
-create policy "feed sources owner read" on public.feed_sources for select
-  using (public.is_admin() or exists (select 1 from public.entries e where e.id = entry_id and e.author_id = auth.uid()));
-create policy "feed sources owner insert" on public.feed_sources for insert
-  with check (public.is_admin() or exists (select 1 from public.entries e where e.id = entry_id and e.author_id = auth.uid()));
-create policy "feed sources owner update" on public.feed_sources for update
-  using (public.is_admin() or exists (select 1 from public.entries e where e.id = entry_id and e.author_id = auth.uid()))
-  with check (public.is_admin() or exists (select 1 from public.entries e where e.id = entry_id and e.author_id = auth.uid()));
-create policy "feed sources owner delete" on public.feed_sources for delete
-  using (public.is_admin() or exists (select 1 from public.entries e where e.id = entry_id and e.author_id = auth.uid()));
-
 alter table public.follows          enable row level security;
 alter table public.collections      enable row level security;
 alter table public.collection_items enable row level security;
@@ -914,11 +871,6 @@ grant insert, update, delete on public.collections to authenticated;
 grant select, delete on public.notifications to authenticated;
 grant update (read_at) on public.notifications to authenticated;
 grant select, insert, delete on public.poll_votes to authenticated;
--- feed addresses: never to anon; signed-in authors and admins only (policies above)
-revoke all on public.feed_sources from anon, authenticated;
-grant select, insert, update, delete on public.feed_sources to authenticated;
--- the hourly feed job reads every address with the secret (service role) key
-grant select on public.feed_sources to service_role;
 grant update (choices) on public.poll_votes to authenticated;
 
 -- Functions the site may call directly; the trigger helpers are not callable from outside.

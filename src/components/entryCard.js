@@ -9,7 +9,6 @@ import { timeAgo, hostOf, favicon, toast, errMsg } from '../lib/ui.js';
 import { avatar } from './avatar.js';
 import { imgAttrs } from '../lib/images.js';
 import { linkStatus, brokenNote, siteInfoQuick } from '../lib/linkStatus.js';
-import { feedIndexQuick } from '../lib/feeds.js';
 
 /** Small labels: hidden (admin/author only), featured, marked as updated. */
 export const entryFlags = (e) =>
@@ -27,13 +26,8 @@ const tile = (u, sizes, widths = [240, 320, 480, 640]) =>
  * art, phone screenshots), shows whole over a blurred copy. Two images sit side by side; three
  * or more show one large and two small, with "+N" on the last.
  */
-function cardCover(imgs, { site = false, spoiler = false, direct = false } = {}) {
+function cardCover(imgs, { site = false, spoiler = false } = {}) {
   const n = imgs.length;
-  // feed pictures load from their own address, never through the proxy; a refused one drops the cover
-  if (direct) {
-    return `<div class="card__cover ${spoiler ? 'is-spoiler' : ''}"><img class="js-fit" src="${esc(imgs[0])}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"
-      onerror="this.closest('.card')?.classList.remove('card--img');this.parentElement.remove()">${spoiler ? `<button type="button" class="card__spoiler" data-act="reveal" title="Show the picture">⚠ Spoiler · show</button>` : ''}</div>`;
-  }
   const extra = spoiler ? `<button type="button" class="card__spoiler" data-act="reveal" title="Show the picture">⚠ Spoiler · show</button>` : '';
   const cls = `card__cover ${site ? 'card__cover--site' : ''} ${spoiler ? 'is-spoiler' : ''}`;
   if (n === 1) return `<div class="${cls}">${tile(imgs[0], FULL, [320, 480, 640, 960]).replace('<img ', '<img class="js-fit" ')}${extra}</div>`;
@@ -47,7 +41,7 @@ function cardCover(imgs, { site = false, spoiler = false, direct = false } = {})
     ${extra}</div>`;
 }
 
-export function entryCard(e, sites = {}, feeds = {}) {
+export function entryCard(e, sites = {}) {
   const c = catById(e.category);
   const a = e.author || {};
   // plain-text preview: drop Markdown syntax, keep link text
@@ -58,10 +52,7 @@ export function entryCard(e, sites = {}, feeds = {}) {
       .replace(/(\*\*|__|~~|`|\*)/g, ''),
   ).slice(0, 180);
   const imgs = e.images || [];
-  // a feed's address and source are private: show how many posts it has instead of its host
-  const host = e.category === 'feed'
-    ? `<span class="card__host">📡 ${feeds[e.id]?.count ? `${feeds[e.id].count} post${feeds[e.id].count === 1 ? '' : 's'}` : 'Feed'}</span>`
-    : e.url
+  const host = e.url
     ? `<span class="card__host"><img src="${esc(favicon(e.url))}" alt="" loading="lazy" onerror="this.remove()">${esc(hostOf(e.url))}</span>`
     : imgs.length
       ? `<span class="card__host">${imgs.length} image${imgs.length === 1 ? '' : 's'}</span>`
@@ -71,15 +62,8 @@ export function entryCard(e, sites = {}, feeds = {}) {
   // no pictures of its own: show the linked site's preview image (from the hourly job), if any
   const site = sites[e.id];
   const siteImg = !imgs.length && isSiteEntry(e) && site?.url === e.url ? site.meta?.image : '';
-  // feeds: the newest post's picture (from the hourly feed reader)
-  const feed = e.category === 'feed' ? feeds[e.id] || null : null;
-  const feedImg = !imgs.length && /^https:\/\//i.test(feed?.newest?.image || '') ? feed.newest.image : '';
-  const coverSrc = imgs[0] || siteImg || feedImg;
-  const cover = feedImg && !imgs.length
-    ? cardCover([feedImg], { direct: true, spoiler: e.spoiler })
-    : coverSrc ? cardCover(imgs.length ? imgs : [siteImg], { site: !!siteImg, spoiler: e.spoiler }) : '';
-  const newPost = feed?.newest?.date && Date.now() - Date.parse(feed.newest.date) < 3 * 86400e3
-    ? `<span class="flag flag--feed" title="${esc(feed.newest.title || '')}">📡 New post · ${esc(timeAgo(feed.newest.date))}</span>` : '';
+  const coverSrc = imgs[0] || siteImg;
+  const cover = coverSrc ? cardCover(imgs.length ? imgs : [siteImg], { site: !!siteImg, spoiler: e.spoiler }) : '';
   return `
   <article class="card ${coverSrc ? 'card--img' : ''} ${e.hidden ? 'card--hidden' : ''}" data-id="${e.id}" data-cat="${e.category}">
     <a class="card__link" href="#/e/${e.id}" aria-label="${esc(entryTitle(e))}"></a>
@@ -88,7 +72,7 @@ export function entryCard(e, sites = {}, feeds = {}) {
       <span class="chip chip--${e.category}">${c.icon} ${c.label}</span>
       ${host}
     </header>
-    <div class="card__flags">${entryFlags(e)}${newPost}</div>
+    <div class="card__flags">${entryFlags(e)}</div>
     <h3 class="card__title ${e.title ? '' : 'is-untitled'}">${esc(entryTitle(e))}</h3>
     ${desc ? `<p class="card__desc">${esc(desc)}${e.description.length > 180 ? '…' : ''}</p>` : ''}
     ${pollMini(e)}
@@ -107,9 +91,9 @@ export function entryCard(e, sites = {}, feeds = {}) {
 
 /** Render entries into a grid element and wire toggles. Appends when append=true. */
 export async function renderGrid(grid, entries, { append = false } = {}) {
-  // site preview images for cards without their own, and feeds' newest posts
-  const [sites, feeds] = await Promise.all([siteInfoQuick(), entries.some((e) => e.category === 'feed') ? feedIndexQuick() : {}]);
-  const htmlStr = entries.map((e) => entryCard(e, sites, feeds)).join('');
+  // site preview images for cards without their own
+  const sites = await siteInfoQuick();
+  const htmlStr = entries.map((e) => entryCard(e, sites)).join('');
   if (append) grid.insertAdjacentHTML('beforeend', htmlStr);
   else grid.innerHTML = htmlStr;
   if (!grid.dataset.wired) {

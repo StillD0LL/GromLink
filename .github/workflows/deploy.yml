@@ -46,11 +46,6 @@ jobs:
           # GitHub info + releases for repository entries: the workflow's own read-only token
           # allows 1,000 API calls an hour, so visitors' browsers don't have to call GitHub.
           GITHUB_TOKEN: ${{ github.token }}
-          # Feed entries' addresses are private (they can hold a password or key) and only this
-          # job can read them. Set it under Settings > Secrets and variables > Actions > Secrets
-          # (a secret, never a variable) named GH_ACTIONS: a Supabase secret key (sb_secret_…),
-          # or the legacy service_role key. Without it, feeds are not read.
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.GH_ACTIONS }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -20,8 +20,6 @@ import { linkStatus, brokenNote, siteInfo } from '../lib/linkStatus.js';
 import { isSiteEntry, siteCard, siteStrip } from '../components/sitePanel.js';
 import { downloadButton, downloadInfo, linkState, releaseFileInfo, parseReleaseLink } from '../components/downloadBox.js';
 import { shareUrl, copyText, shareTargets } from '../lib/share.js';
-import { feedPanel } from '../components/feedPanel.js';
-import { feedData } from '../lib/feeds.js';
 import { fmtDate, timeAgo, hostOf, favicon, toast, errMsg, confirmDialog, promptDialog, loading, emptyState, errorState } from '../lib/ui.js';
 
 const VISIT = { link: 'Visit website', file: 'Go to download', repo: 'Open repository', doc: 'Open document', guide: 'Read guide', tool: 'Open tool', image: 'Open source', poll: 'Open link', other: 'Open link' };
@@ -46,9 +44,6 @@ export async function entryPage(root, { params, query }) {
   const a = e.author || {};
   const mine = auth.user?.id === e.author_id;
   const admin = isAdmin();
-  // a feed's address is private (it can hold a password or key): never show it, even if an
-  // entry saved before addresses moved to feed_sources still has one
-  if (e.category === 'feed') e.url = '';
   const title = entryTitle(e);
   const site = isSiteEntry(e);
   // File entries: the download button names the host, with the link check right under it
@@ -99,10 +94,9 @@ export async function entryPage(root, { params, query }) {
           <button class="btn btn--danger btn--sm" data-del>Delete</button>
           ${admin && !mine ? '<span class="muted entry__admin-note">Admin tools</span>' : ''}
         </div>` : ''}
-        ${e.category === 'feed' ? '<div class="feed-slot"></div>' : ''}
         <div class="gh-slot"></div>
         <details class="toc" hidden open><summary>Contents</summary><ol></ol></details>
-        ${e.description ? `<div class="md entry__desc">${markdown(e.description)}</div>` : ['poll', 'feed'].includes(e.category) ? '' : `<p class="muted">No description.</p>`}
+        ${e.description ? `<div class="md entry__desc">${markdown(e.description)}</div>` : e.category === 'poll' ? '' : `<p class="muted">No description.</p>`}
         ${e.tags.length ? `<div class="tags">${e.tags.map((t) => `<a class="tag" href="${href('/browse', { tag: t })}">#${esc(t)}</a>`).join('')}</div>` : ''}
         <div class="releases-slot"></div>
       </article>
@@ -149,8 +143,6 @@ export async function entryPage(root, { params, query }) {
     if (query.i) setTimeout(() => g.openAt(+query.i - 1), 50);
   }
   if (e.category === 'poll' && e.poll_options?.length) el.querySelector('.poll-slot').append(pollBox(e));
-  // feeds: the newest posts from the hourly reader (the feed's address and site stay private)
-  if (e.category === 'feed') feedData(e.id).then((d) => el.querySelector('.feed-slot').replaceChildren(feedPanel(e, d)));
 
   el.querySelector('.entry__actions').addEventListener('click', onActClick);
   applyMarks(el, [e.id]);

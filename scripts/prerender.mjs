@@ -6,18 +6,14 @@
 //  3. adds site-wide preview tags to dist/index.html;
 //  4. checks entry links and images and writes dist/link-status.json, which the site uses
 //     for its "Link may be broken" flags. Each entry is re-checked at most once a day
-//     (earlier results are carried over from the live site), at most 300 per run;
-//  5. reads Feed entries' RSS / Atom / JSON feeds and writes dist/feeds/ (scripts/feeds.mjs). Their
-//     addresses are private: read with SUPABASE_SERVICE_ROLE_KEY, never written out.
+//     (earlier results are carried over from the live site), at most 300 per run.
 //
-// Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SITE_URL (e.g. https://user.github.io/GromLink/),
-//      SUPABASE_SERVICE_ROLE_KEY (a secret: only to read Feed entries' private addresses)
+// Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SITE_URL (e.g. https://user.github.io/GromLink/)
 // Usage: node scripts/prerender.mjs [distDir]
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { githubSnapshot, parseGithub } from './github-snapshot.mjs';
 import { visitSite } from './site-meta.mjs';
-import { feedSnapshot } from './feeds.mjs';
 
 const DIST = process.argv[2] || 'dist';
 const SUPA = (process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
@@ -34,7 +30,7 @@ const plain = (md = '') =>
   md.replace(/```[\s\S]*?```/g, ' ').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^\s{0,3}(#{1,6}|>|[-*]|\d+[.)])\s+/gm, '')
     .replace(/(\*\*|__|~~|`|\*)/g, '').replace(/\s+/g, ' ').trim();
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
-const LABEL = { link: 'Website', file: 'File', repo: 'Repository', doc: 'Document', guide: 'Guide', tool: 'Tool', image: 'Images', poll: 'Poll', feed: 'Feed', other: 'Entry' };
+const LABEL = { link: 'Website', file: 'File', repo: 'Repository', doc: 'Document', guide: 'Guide', tool: 'Tool', image: 'Images', poll: 'Poll', other: 'Entry' };
 const ogImage = (src) => `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=1200&h=630&fit=cover&a=attention&output=jpg&q=82`;
 const DEFAULT_IMG = SITE ? ogImage(`${SITE}assets/imgs/home/pc/bg.webp`) : '';
 
@@ -123,7 +119,7 @@ async function imageOk(src) {
 
 // Entries whose link is a site to visit (not GitHub repos, which have their own panel, and not
 // image entries, whose link is only the picture's source).
-const isSiteEntry = (e) => Boolean(e.url) && e.category !== 'image' && e.category !== 'feed' && !parseGithub(e.url);
+const isSiteEntry = (e) => Boolean(e.url) && e.category !== 'image' && !parseGithub(e.url);
 
 /** { problem: {link?, images?} | null, site: sites.json record | null } */
 async function checkEntry(e) {
@@ -236,14 +232,6 @@ async function main() {
     console.error('github snapshot failed:', err);
   }
 
-  // Feed entries: newest posts, read every run (scripts/feeds.mjs). Only text and image addresses.
-  let feeds = {};
-  try {
-    feeds = await feedSnapshot({ entries, dist: DIST, site: SITE, ua: UA, supa: SUPA, serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '' });
-  } catch (err) {
-    console.error('feed snapshot failed:', err);
-  }
-
   // One preview page per entry.
   for (const e of entries) {
     const a = e.author || {};
@@ -255,8 +243,6 @@ async function main() {
     // the entry's own first working image, else the linked site's preview image;
     // spoiler / sensitive entries show the site's default art instead
     const okImg = e.spoiler ? '' : (e.images || []).find((src) => !broken[e.id]?.images?.includes(src)) || sites[e.id]?.meta?.image;
-    // feeds: the newest post's picture, straight from its own address (never through the proxy)
-    const feedImg = e.spoiler || okImg ? '' : feeds[e.id]?.newest?.image || '';
     const url = `${SITE}e/${e.id}/`;
     const app = `${BASE}#/e/${e.id}`;
     const page = `<!doctype html>
@@ -265,7 +251,7 @@ async function main() {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${esc(clip(title, 90))} · ${NAME}</title>
-    ${tags({ title: `${clip(title, 90)} · ${label}`, desc, url, image: okImg ? ogImage(okImg) : feedImg || DEFAULT_IMG, sized: !feedImg, type: 'article' })}
+    ${tags({ title: `${clip(title, 90)} · ${label}`, desc, url, image: okImg ? ogImage(okImg) : DEFAULT_IMG, type: 'article' })}
     <meta http-equiv="refresh" content="0; url=${esc(app)}">
     <script>var i = /[?&]i=(\\d{1,2})\\b/.exec(location.search); location.replace(${JSON.stringify(app)} + (i ? '?i=' + i[1] : ''));</script>
   </head>

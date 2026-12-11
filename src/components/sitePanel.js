@@ -6,8 +6,7 @@ import { webp } from '../lib/images.js';
 import { hostOf, favicon, timeAgo } from '../lib/ui.js';
 
 /** Entries whose link is a site (not GitHub repos, which have their own panel, nor image sources). */
-// (not feeds either: their link is an RSS/Atom file, read by the hourly feed reader)
-export const isSiteEntry = (e) => Boolean(e?.url) && e.category !== 'image' && e.category !== 'feed' && !parseGithub(e.url);
+export const isSiteEntry = (e) => Boolean(e?.url) && e.category !== 'image' && !parseGithub(e.url);
 
 const COLOR = /^(#[0-9a-f]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*[\d.]+\s*)?\))$/i;
 // The site's theme colour, unless it's invalid or would vanish against the dark page (near-black)
