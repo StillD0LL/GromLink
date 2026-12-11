@@ -917,6 +917,8 @@ grant select, insert, delete on public.poll_votes to authenticated;
 -- feed addresses: never to anon; signed-in authors and admins only (policies above)
 revoke all on public.feed_sources from anon, authenticated;
 grant select, insert, update, delete on public.feed_sources to authenticated;
+-- the hourly feed job reads every address with the secret (service role) key
+grant select on public.feed_sources to service_role;
 grant update (choices) on public.poll_votes to authenticated;
 
 -- Functions the site may call directly; the trigger helpers are not callable from outside.
